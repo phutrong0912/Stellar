@@ -1,0 +1,27 @@
+# Phân tích dự án
+
+## Phạm vi có trong nguồn
+
+[STELLAR.md](../STELLAR.md) Chương 1 và các hình 1–6 trình bày bối cảnh tiếp cận tín dụng và số hóa thanh toán ở Việt Nam. Các số liệu khảo sát có mẫu số và cách phân nhóm khác nhau, dùng cho bối cảnh. Chương 2 và hình 7–9 mô tả kiến trúc Hybrid, xác minh chứng từ, Oracle, SBT, Stellar, Escrow, Anchor/Pool và quản lý khóa. Chương 3 mô tả phân khúc, hai luồng người dùng, các nhánh sự cố và đề mục phí/quỹ/hạn mức. Chương 4 và phần SWOT lặp lại mô tả lợi ích và rủi ro. Chương 5 nêu hướng MVP, Anchor, Sandbox sau Ideathon, vai trò đội ngũ và demo Testnet ở mức đề mục. Các bản diễn giải phía cuối bổ sung bảng thao tác người dùng, selfie, lựa chọn ví, danh mục dữ liệu và các biến thể khớp vốn, lãi, xử lý nợ xấu. Workspace hiện chỉ có đặc tả gốc trước khi soạn bộ tài liệu này. Chương 5 chưa cung cấp kết quả thực thi có thể kiểm chứng.
+
+Mục tiêu là cấp thêm cơ sở đánh giá cho sinh viên, người trẻ mới đi làm và lao động tự do thiếu lịch sử tín dụng hoặc tài sản bảo đảm. Người vay đăng ký, xác minh hồ sơ, liên kết ví, gửi bằng chứng, nhận kết quả, đề nghị vay và ký trả từng kỳ. Người cho vay xem điều khoản và tín nhiệm, tự quyết định, ký cấp vốn, theo dõi và nhận gốc/lãi. Đội vận hành xác minh hồ sơ và đối soát, Oracle ký chứng thực, bên cung cấp chứng từ xác nhận tính chính chủ và ngày thanh toán, Anchor dự kiến hỗ trợ chuyển đổi fiat. Escrow áp dụng các điều kiện đã chốt. Không có cam kết lợi nhuận hoặc hoàn vốn.
+
+## Quyết định đề xuất cần phê duyệt
+
+| ID | Điểm chưa thống nhất hoặc còn thiếu | Thiết kế đề xuất và điều kiện |
+| --- | --- | --- |
+| D01 | Lender chọn trực tiếp hay khớp tự động theo Pool, có nhiều lender hay một | Một lender do chính họ chọn, cấp đủ vốn một lần theo khoản. Giữ trạng thái hết hạn thiếu vốn khi chưa có khoản cấp đủ. Pool chung, phần vốn lẻ và khớp tự động cần quyết định riêng. |
+| D02 | Công khai hash hoặc cả score, SBT vừa bất biến vừa phải cập nhật | Thiết kế SBT dạng sổ đăng ký phi chuyển nhượng, giữ lịch sử phiên bản và con trỏ phiên bản hiện hành. Với Testnet dùng ví thử tách biệt cùng bằng chứng thử và trường eligibility tối thiểu gồm mức có thể so sánh với ngưỡng, hạn mức và thời hạn nếu chính sách cho phép. Công khai điểm số chính xác gắn ví cần phê duyệt riêng. |
+| D03 | Điểm, ngưỡng, chất lượng chứng từ, cách tính hạn mức theo ba tháng | Dùng mô hình theo quy tắc có phiên bản, chống tính trùng nghĩa vụ, lưu lý do và nguồn. Cần duyệt trọng số, thang điểm, ngưỡng, công thức và dữ liệu tối thiểu. Chi tiêu đã xác minh và khả năng hoàn trả cần đánh giá riêng. Bằng chứng thiếu hoặc bị từ chối không tạo điểm hay hạn mức mặc định. |
+| D04 | Lãi mong muốn hoặc điều chỉnh theo rủi ro/mức dùng vốn, chưa có công thức | Đề xuất chốt lịch gốc/lãi cố định trước khi ký, dùng lãi đơn, quy ước ngày và phân bổ được duyệt. Thuật toán giá động, phí và quỹ cần chính sách riêng. |
+| D05 | Tự giải ngân hoặc người vay có thể không nhận, chưa có thời hạn | Người vay ký nhận sau khi có đủ vốn. Nếu không nhận, bất kỳ ai có thể kích hoạt hoàn tiền về ví lender đã ghi cố định sau thời hạn. Cần duyệt thời gian chờ, rút yêu cầu và quy tắc kiểm tra lại tín nhiệm. |
+| D06 | Trễ hạn, nợ xấu, gắn nhãn vĩnh viễn, thu hồi và bù lỗ | Ghi nhận mốc khách quan theo lịch và grace period đã duyệt, cho phép hoàn trả sau trễ/vỡ nợ, giữ lịch sử và hỗ trợ khiếu nại/chứng thực thay thế off-chain. Quyền chặn chỉ trong hệ thống theo chính sách. Tự trích quỹ, thu hồi nợ và nhãn công khai vĩnh viễn chờ duyệt. |
+| D07 | USDC/VNDt, định danh issuer, cơ chế classic Payment hay Soroban | Dùng một Stellar Asset Contract (SAC) được ghim theo cấu hình Testnet. Mọi dòng tiền khoản vay đi qua Soroban. Anchor/SEP và lựa chọn tài sản chính thức phụ thuộc đối tác, sandbox và pháp lý. |
+| D08 | Phạm vi định danh, người dùng đủ điều kiện, đăng nhập, vận hành | Đề xuất phiên web liên kết ví qua thử thách chữ ký, KYC borrower tách riêng, phân quyền nhân sự theo nhiệm vụ. Cần quyết định độ tuổi, cư trú, KYC lender, duyệt vai trò, xử lý mất ví và SLA lưu/xóa hồ sơ. |
+| D09 | Số liệu về khoảng 3–5 giây, phí, thử nghiệm toàn cầu và tuân thủ | Đo phí nền, phí tài nguyên và độ trễ đầu cuối trên Testnet. Phạm vi MVP là môi trường kỹ thuật thử nghiệm. Việc kết nối người dùng thật, thanh toán xuyên biên giới và Sandbox pháp lý cần đánh giá riêng. |
+| D10 | Nguồn chứng từ từ chối chia sẻ | Nếu không có API chính thức, chỉ chấp nhận kiểm tra thủ công qua kênh xác thực được duyệt. OCR hỗ trợ trích xuất. Giữ trạng thái thiếu bằng chứng nếu không kiểm chứng được. |
+| D11 | Phí, nợ quá hạn, trả trước, phân bổ và dư nợ đồng thời | MVP chưa thu phí nghiệp vụ. Đề xuất ưu tiên kỳ cũ theo lịch, trong kỳ gốc trước lãi, giữ tổng lãi cố định khi trả trước và giới hạn một khoản đang mở theo ví. Cần phê duyệt quy tắc trả trước, grace period, dư nợ theo người và quyền xử lý tranh chấp. |
+
+## Rủi ro quyết định phạm vi
+
+Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).
