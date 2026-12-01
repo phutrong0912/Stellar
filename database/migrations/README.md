@@ -1,3 +1,5 @@
 # Migration dữ liệu
 
-P01 cấu hình kết nối PostgreSQL và Prisma. Các migration nghiệp vụ bắt đầu ở P02.
+- P01 khởi tạo cấu hình Prisma với SQLite cục bộ (`apps/api/prisma/schema.prisma`) để nhóm phát triển chạy trực tiếp trên Windows/Linux/macOS mà không cần Docker hay PostgreSQL.
+- Khi cần xem dữ liệu trực quan, chạy `npm run db:studio`.
+- Các migration nghiệp vụ chi tiết bắt đầu từ P02 (`npm run db:push` / `prisma migrate`).

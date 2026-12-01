@@ -1,32 +1,31 @@
 # Đặc tả REST API
 
-Tiền tố `/v1`. HTTPS và JSON UTF-8. UUID cho tài nguyên nội bộ, mã hex 32 byte cho ID khoản và hash; địa chỉ Stellar dùng StrKey. Tiền là chuỗi số nguyên dương theo đơn vị nhỏ nhất, timestamp ISO 8601 UTC. API lấy địa chỉ và deployment từ phiên/cấu hình. Danh sách dùng cursor mờ, sort ổn định và giới hạn số bản ghi. DTO whitelist và từ chối trường thừa.
+Tiền tố `/v1`. Giao tiếp JSON UTF-8. UUID cho tài nguyên nội bộ, mã hex 32 byte cho ID khoản và hash; địa chỉ Stellar dùng StrKey (`G...`). **Tiền luôn là chuỗi số nguyên dương theo đơn vị nhỏ nhất** (ví dụ `"10000000"` = `1.0000000` tài sản 7 chữ số thập phân), timestamp theo ISO 8601 UTC. Schema đầu vào được kiểm tra chặt bằng `Zod`, từ chối trường thừa.
+
+## Endpoints
 
 | Method và path | Quyền | Đầu vào và kết quả chính |
 | --- | --- | --- |
-| `POST /auth/challenges` | Công khai, giới hạn tốc độ | `address`; trả `challengeId, challengeXdr, expiresAt, network`. |
-| `POST /auth/sessions` | Có bằng chứng chữ ký | `challengeId, signedXdr`; consume nonce và đặt cookie phiên. Phiên đầu tạo tài khoản, trạng thái vai trò theo chính sách. |
-| `DELETE /auth/session`, `GET /me` | Có phiên | Thu hồi phiên hoặc trả vai trò, ví và trạng thái hồ sơ. |
-| `POST /me/consents`, `DELETE /me/consents/{id}` | Chủ hồ sơ | Cấp theo `purpose, source, noticeVersion` hoặc thu hồi, có audit lịch sử. |
-| `POST /me/kyc`, `GET /me/kyc` | Borrower | Gửi hồ sơ đã có tài liệu scan thành công qua `documentIds` và thông tin cần thiết, đọc trạng thái/lý do. |
-| `POST /me/documents`, `POST /me/documents/{id}/complete` | Chủ hồ sơ | Tạo upload một lần theo loại, kích thước; finalize vào hàng scan. |
-| `POST /me/evidence`, `GET /me/evidence` | Borrower | Liên kết `documentId, consentId, sourceType`; đọc trạng thái, không tự xác nhận. |
-| `GET /me/reputation` | Borrower | Kết quả, lý do, policy version, hạn mức nếu hợp lệ, trạng thái chứng thực và version ledger. |
-| `GET /review/cases`, `POST /review/cases/{id}/decisions` | Reviewer được giao | Queue có lọc loại. Quyết định `outcome, reasonCode, expectedVersion`, ghi actor/audit và đưa job vào outbox khi thích hợp. |
-| `POST /loan-drafts`, `PATCH /loan-drafts/{id}` | Borrower | `principal, term, rateBps, repaymentProposal, purpose`; kiểm policy, trả revision và báo lỗi nếu chưa đủ điều kiện. Revision đã ký bất biến. |
-| `GET /loans`, `GET /loans/{id}` | Có phiên | Marketplace chỉ dữ liệu được công bố. Bên tham gia có thêm lịch, số dư và giao dịch của khoản. Trả `asOfLedger, indexedAt`. |
-| `POST /transactions/prepare` | Theo action và vai trò | `action, resourceId, expectedVersion` và `amount` nếu trả. Trả `intentId, attemptId, unsignedXdr, expiresAt, operationId, summary, network`. |
-| `POST /transactions/{intentId}/submit` | Chủ intent | `attemptId, signedXdr`; trả 202 với hash và trạng thái xử lý. |
-| `GET /transactions/{intentId}` | Chủ intent | Trả lifecycle intent và attempt, mã lỗi, kết quả ledger nếu có. |
-| `GET /config/stellar` | Công khai | Công bố deployment, mạng, contract ID, asset code/issuer và decimals. |
+| `GET /health` | Công khai | Trạng thái sống của API, mạng cấu hình (`TESTNET`) và thời gian UTC. |
+| `GET /health/ready` | Công khai | Kiểm tra kết nối database SQLite/Prisma và xác thực passphrase của Stellar Testnet RPC. Trả HTTP 503 nếu chưa sẵn sàng. |
+| `GET /config/stellar` | Công khai | Trả cấu hình mạng `TESTNET`, `horizonUrl`, `rpcUrl`, `reputationContractId`, `escrowContractId`, `assetCode`, `assetSacId`, `decimals`. |
+| `POST /auth/challenges` | Công khai | `{ "address": "G..." }` -> trả `challengeId, challengeXdr, expiresAt, network`. |
+| `POST /auth/sessions` | Có chữ ký ví | `{ "challengeId": "...", "signedXdr": "..." }` -> consume nonce, đặt cookie phiên `HttpOnly`. |
+| `DELETE /auth/session`, `GET /me` | Có phiên | Đăng xuất hoặc lấy vai trò, ví đang liên kết và trạng thái KYC/tín nhiệm. |
+| `POST /me/consents`, `DELETE /me/consents/:id` | Chủ hồ sơ | Cấp hoặc thu hồi đồng ý xử lý dữ liệu theo `purpose, sourceType, noticeVersion`. |
+| `POST /me/documents` | Chủ hồ sơ | Tải chứng từ/ảnh thử nghiệm phi cá nhân vào thư mục cách ly có mã hóa, giới hạn kích thước và loại file. |
+| `POST /me/kyc`, `GET /me/kyc` | Borrower | Gửi thông tin định danh thử nghiệm kèm `documentIds`; đọc trạng thái duyệt và mã lý do. |
+| `POST /me/evidence`, `GET /me/evidence` | Borrower | Gửi bằng chứng thanh toán (`documentId, consentId, sourceType, obligationRef, dueAt, paidAt, amount`); chỉ đọc trạng thái, không tự duyệt. |
+| `GET /me/reputation` | Borrower | Trả điểm tín nhiệm, band, hạn mức tối đa (hoặc `null` nếu thiếu bằng chứng/policy), `reasonCodes`, `policyVersion` và trạng thái SBT trên chuỗi. |
+| `GET /review/cases`, `POST /review/cases/:id/decisions` | Reviewer | Xem hàng chờ KYC/chứng từ; duyệt/từ chối kèm `reasonCode` và `expectedVersion`. Cấm tự duyệt hồ sơ của mình. |
+| `POST /loan-drafts`, `PATCH /loan-drafts/:id` | Borrower | Tạo/sửa bản nháp (`principal, termDays, rateBps, installments, purpose`); tính trước lịch trả theo công thức chuẩn trong `packages/shared`. |
+| `GET /loans`, `GET /loans/:id` | Có phiên | Danh sách khoản vay công khai (ẩn PII). Hai bên của khoản vay xem được lịch trả, số dư và đối soát ledger (`asOfLedger`). |
+| `POST /transactions/prepare` | Theo vai trò | Chuẩn bị `unsignedXdr` cho `SET_TRUST`, `OPEN`, `CANCEL`, `FUND`, `ACCEPT`, `REPAY` kèm `summary` tiếng Việt rõ ràng. |
+| `POST /transactions/:intentId/submit` | Chủ intent | Nhận `signedXdr`, kiểm tra giữ nguyên thân giao dịch và đúng mạng `TESTNET`, nộp lên RPC và trả `txHash`. |
+| `GET /transactions/:intentId` | Chủ intent | Theo dõi trạng thái `PREPARED -> SUBMITTED -> CONFIRMED/FAILED/EXPIRED`. |
 
-## Giao dịch và quyền
+## Quy tắc giao dịch và chống lỗi
 
-- Actions người dùng gồm `SET_TRUST` theo ví đang liên kết, `OPEN`, `CANCEL`, `ACCEPT`, `REPAY` theo borrower của tài nguyên, `FUND` theo lender khác borrower. Refund/đánh dấu hạn do worker gọi theo điều kiện công khai. Oracle xuất bản bằng principal nội bộ và hàng chờ, qua signer riêng.
-- `Idempotency-Key` bắt buộc khi tạo tài nguyên, quyết định, prepare hoặc submit. Lặp cùng principal/scope/key và canonical payload trả kết quả cũ. Cùng khóa khác payload trả 409. Rebuild hết hạn dùng intent cũ và attempt mới theo [kiến trúc](ARCHITECTURE.md).
-- `summary` chứa action, loan ID, asset, số tiền, địa chỉ liên quan, phí dự kiến, terms hash, network và hạn. Server chỉ chấp nhận envelope tương ứng intent, bảo toàn body đã mô phỏng, kiểm signer/source, auth entries, operation, contract, argument và time bounds. Auth challenge có template ký riêng, không đi vào pipeline gửi lên chuỗi.
-- Attempt đi `PREPARED → SUBMITTED → CONFIRMED/FAILED/EXPIRED`. `UNKNOWN` là trạng thái tạm khi RPC mất kết nối. Chỉ `CONFIRMED` khi có kết quả thành công từ ledger; projection có thể theo sau, UI hiển thị chờ đồng bộ. Lỗi trustline, stale sequence hoặc fee thay đổi có thể yêu cầu prepare và ký lại.
-
-## Lỗi và phiên bản
-
-Lỗi có `code, message, requestId` và `fieldErrors` khi phù hợp. HTTP 400 cho schema/format, 401 cho phiên/chữ ký thiếu hoặc sai, 403 cho vai trò, 404 cho tài nguyên ẩn với bên ngoài, 409 cho revision/state/idempotency conflict, 422 cho `INSUFFICIENT_EVIDENCE`, `TRUSTLINE_REQUIRED` hoặc không đạt điều kiện, 429 cho giới hạn tốc độ, 503 cho RPC/signer suy giảm. Phát hành OpenAPI ở P02, thêm schema và contract tests theo từng pha. Chính sách phiên và challenge nằm tại [thiết kế bảo mật](SECURITY_DESIGN.md).
+- Mọi request tạo tài nguyên hoặc gửi giao dịch hỗ trợ `Idempotency-Key` để tránh tạo trùng khi mạng chập chờn hoặc bấm gửi 2 lần.
+- Không chấp nhận bất kỳ cấu hình mạng nào khác ngoài `TESTNET` (trả lỗi cấu hình nếu phát hiện `PUBLIC`).
+- Khi lỗi xác thực, trả JSON thống nhất `{ code, message, requestId, fieldErrors }` với HTTP code rõ ràng (`400`, `401`, `403`, `404`, `409`, `422`, `503`).

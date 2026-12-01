@@ -1,66 +1,88 @@
-# Nền tảng cho vay ngang hàng dựa trên lịch sử tín nhiệm
+# Nền tảng P2P Micro Lending dựa trên Điểm tín nhiệm On-chain (Stellar & Soroban)
 
-Dự án kết nối người có nhu cầu vay vi mô ngắn hạn với cá nhân có vốn nhàn rỗi. Hóa đơn điện, nước, học phí và lịch sử trả nợ đã xác minh là đầu vào đánh giá tín nhiệm. Hồ sơ gốc nằm ngoài chuỗi. Stellar ghi nhận bằng chứng tín nhiệm và giao dịch, còn Soroban quản lý ký quỹ, giải ngân và phân bổ tiền trả nợ. Người dùng tự giữ khóa ví.
+Dự án kết nối người có nhu cầu vay vi mô ngắn hạn (sinh viên, người trẻ mới đi làm, lao động tự do) với người cho vay có vốn nhàn rỗi, sử dụng dữ liệu thanh toán sinh hoạt thực tế (học phí, tiền điện, tiền nước, lịch sử trả nợ) để tạo **Điểm tín nhiệm On-chain (SBT)** trên **Stellar Testnet** và tự động hóa dòng tiền qua **Soroban Smart Contract Escrow**.
 
-Repository đã được duyệt để khởi tạo Phase 1. Môi trường tích hợp là Stellar Testnet, dùng tài sản thử và dữ liệu phi cá nhân.
+> - Chạy trực tiếp trên Windows (PowerShell / CMD), macOS hoặc Linux chỉ với **Node.js**.
+> - Dữ liệu lưu trong tệp SQLite cục bộ (`apps/api/prisma/dev.db`), xem bảng trực quan trên trình duyệt bằng 1 lệnh.
+> - Phần **tính lãi đơn, lịch trả nợ, quy tắc chấm điểm tín nhiệm** nằm gọn trong `packages/shared/` để các bạn học Fintech dễ đọc và kiểm tra.
 
-## Tài liệu
+---
 
-- [Đặc tả gốc](STELLAR.md) và [phân tích phạm vi, rủi ro, giả định](docs/PROJECT_ANALYSIS.md)
-- [Yêu cầu và truy vết](docs/REQUIREMENTS.md)
-- [Kiến trúc và luồng giao dịch](docs/ARCHITECTURE.md)
-- [Mô hình dữ liệu](docs/DATABASE_DESIGN.md)
-- [API](docs/API_SPECIFICATION.md)
-- [Smart contract và vòng đời khoản vay](docs/SMART_CONTRACT_DESIGN.md)
-- [Bảo mật, quyền riêng tư và pháp lý](docs/SECURITY_DESIGN.md)
-- [Lộ trình triển khai](docs/IMPLEMENTATION_PLAN.md), [kế hoạch kiểm thử](docs/TESTING_PLAN.md) và [tiến độ](TASKS.md)
+## 1. Hướng dẫn cài đặt và chạy nhanh trên Windows
 
-## Cấu trúc workspace
+### Yêu cầu duy nhất để chạy Web & API
+1. Cài **Node.js LTS (v20 trở lên)** từ [nodejs.org](https://nodejs.org/) (tải bản `.msi` cho Windows và bấm Next cho đến khi xong).
+2. Cài extension ví **Freighter** trên Chrome/Edge và bật chế độ **Testnet** (dùng để test đăng nhập & ký giao dịch sau này).
+
+*(Lưu ý: Bạn làm Web/API **không cần cài Docker** và **không cần cài Rust** để chạy dự án hàng ngày, vì Web/API giao tiếp trực tiếp với Stellar Testnet RPC công khai qua `.env`.)*
+
+### Các bước chạy (gõ trong PowerShell hoặc Terminal của VS Code)
+
+```powershell
+# 1. Cài dependencies, tự tạo file .env và khởi tạo database SQLite cục bộ
+npm run setup
+
+# 2. Chạy đồng thời Web (cổng 3000) và API (cổng 3001)
+npm run dev
+```
+
+Mở trình duyệt vào:
+- **Giao diện Web:** `http://localhost:3000`
+- **Kiểm tra API:** `http://localhost:3001/v1/health`
+- **Kiểm tra kết nối DB + Stellar Testnet RPC:** `http://localhost:3001/v1/health/ready`
+- **Mở giao diện xem Database (Prisma Studio):** `npm run db:studio`
+
+---
+
+## 2. Bản đồ dự án (Dành cho cả nhóm Fintech và IT)
 
 ```text
 .
-├── STELLAR.md
-├── AGENTS.md
-├── README.md
-├── TASKS.md
-├── docs/
-├── apps/
-│   ├── web/
-│   └── api/
+├── STELLAR.md                 # Đặc tả gốc của dự án (giữ nguyên, không sửa)
+├── TASKS.md                   # Bảng theo dõi tiến độ từng pha P01–P06
+├── docs/                      # Tài liệu thiết kế chi tiết bằng tiếng Việt
 ├── packages/
-│   └── api-types/
+│   └── shared/                # [Fintech chú ý] Công thức lãi, chia kỳ trả nợ, quy tắc chấm điểm & kiểu dữ liệu dùng chung
+├── apps/
+│   ├── api/                   # Backend Express + TypeScript + Prisma (SQLite) + kết nối Stellar Testnet
+│   └── web/                   # Frontend React + Vite + TypeScript (Giao diện tiếng Việt + Freighter)
 ├── contracts/
-│   ├── reputation/
-│   └── escrow/
-├── database/
-│   └── migrations/
-├── infra/
-└── tests/
-    └── e2e/
+│   ├── reputation/            # Smart Contract Soroban: SBT Registry (lưu phiên bản điểm tín nhiệm)
+│   └── escrow/                # Smart Contract Soroban: Escrow (khóa vốn, giải ngân, trả nợ, hoàn vốn)
+└── scripts/                   # Các script chạy đa nền tảng (Windows/Linux/macOS)
 ```
 
-## Chạy môi trường phát triển
+---
 
-Cần Node.js theo `.node-version`, Corepack, Docker Compose và Rustup. `package.json` ghim pnpm và `rust-toolchain.toml` ghim Rust, Clippy, rustfmt và đích Wasm. Stellar CLI 30.0.1 dùng để build và xem giao diện contract cục bộ.
+## 3. Các lệnh kiểm tra thường dùng
 
-```bash
-corepack enable pnpm
-cp .env.example .env
-pnpm install --frozen-lockfile
-docker compose --env-file .env -f infra/compose.yaml up -d --wait
-pnpm db:generate
-pnpm dev
+```powershell
+npm test          # Chạy unit test (công thức tài chính, scoring, validate)
+npm run lint      # Kiểm tra chuẩn code TypeScript
+npm run build     # Build thử toàn bộ shared, api và web
+npm run smoke     # Kiểm tra nhanh Web + API + DB + Stellar Testnet RPC (chạy khi npm run dev đang bật)
 ```
 
-Web chạy tại `http://127.0.0.1:3000`, API tại `http://127.0.0.1:3001`. Gọi `GET /v1/health` để kiểm tra API và `GET /v1/health/ready` để chạy truy vấn PostgreSQL và xác thực passphrase của Stellar Testnet RPC. Endpoint readiness trả 503 nếu một phụ thuộc chưa sẵn sàng. Nếu đã có PostgreSQL cục bộ, tạo database riêng và đặt `DATABASE_URL` tương ứng trong `.env`. Các giá trị mẫu chỉ dành cho phát triển cục bộ.
+### Phần Smart Contract (Chỉ cần khi sửa mã Rust trong `contracts/`)
+Nếu bạn cần tự biên dịch Smart Contract Soroban trên máy:
+1. Cài Rust (`rustup`), thêm target `rustup target add wasm32v1-none`.
+2. Cài bản phát hành sẵn của **Stellar CLI 30.0.1** (trên Windows có thể dùng `winget` hoặc tải file `.exe` từ GitHub `stellar/stellar-cli` để không phải biên dịch từ đầu).
+3. Chạy kiểm thử và build `.wasm`:
 
-```bash
-pnpm db:validate
-pnpm lint
-pnpm build
-cargo test --manifest-path contracts/Cargo.toml --workspace --locked
-stellar contract build --manifest-path contracts/Cargo.toml --locked
-pnpm smoke
+```powershell
+cargo test --manifest-path contracts/Cargo.toml --workspace
+stellar contract build --manifest-path contracts/Cargo.toml
 ```
 
-Chạy smoke test khi web và API đang hoạt động. Có thể đặt `SMOKE_WEB_URL` và `SMOKE_API_URL` nếu dùng cổng khác. Hai contract P01 chỉ cung cấp hàm `version` để kiểm tra build và đăng ký cục bộ. Prisma mới có cấu hình datasource. Migration nghiệp vụ bắt đầu ở P02.
+---
+
+## 4. Tài liệu thiết kế chi tiết
+
+- [Đặc tả gốc](STELLAR.md) và [Phân tích phạm vi, rủi ro, quyết định D01–D12](docs/PROJECT_ANALYSIS.md)
+- [Yêu cầu hệ thống (F01–F06, N01–N05)](docs/REQUIREMENTS.md)
+- [Kiến trúc hệ thống](docs/ARCHITECTURE.md)
+- [Thiết kế cơ sở dữ liệu](docs/DATABASE_DESIGN.md)
+- [Đặc tả REST API](docs/API_SPECIFICATION.md)
+- [Thiết kế Soroban Smart Contract](docs/SMART_CONTRACT_DESIGN.md)
+- [Bảo mật, quyền riêng tư và pháp lý](docs/SECURITY_DESIGN.md)
+- [Lộ trình triển khai](docs/IMPLEMENTATION_PLAN.md) · [Kế hoạch kiểm thử](docs/TESTING_PLAN.md) · [Tiến độ](TASKS.md)

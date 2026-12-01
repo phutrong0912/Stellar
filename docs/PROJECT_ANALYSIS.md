@@ -2,9 +2,13 @@
 
 ## Phạm vi có trong nguồn
 
-[STELLAR.md](../STELLAR.md) Chương 1 và các hình 1–6 trình bày bối cảnh tiếp cận tín dụng và số hóa thanh toán ở Việt Nam. Các số liệu khảo sát có mẫu số và cách phân nhóm khác nhau, dùng cho bối cảnh. Chương 2 và hình 7–9 mô tả kiến trúc Hybrid, xác minh chứng từ, Oracle, SBT, Stellar, Escrow, Anchor/Pool và quản lý khóa. Chương 3 mô tả phân khúc, hai luồng người dùng, các nhánh sự cố và đề mục phí/quỹ/hạn mức. Chương 4 và phần SWOT lặp lại mô tả lợi ích và rủi ro. Chương 5 nêu hướng MVP, Anchor, Sandbox sau Ideathon, vai trò đội ngũ và demo Testnet ở mức đề mục. Các bản diễn giải phía cuối bổ sung bảng thao tác người dùng, selfie, lựa chọn ví, danh mục dữ liệu và các biến thể khớp vốn, lãi, xử lý nợ xấu. Workspace hiện chỉ có đặc tả gốc trước khi soạn bộ tài liệu này. Chương 5 chưa cung cấp kết quả thực thi có thể kiểm chứng.
+[STELLAR.md](../STELLAR.md) Chương 1 và các hình 1–6 trình bày bối cảnh tiếp cận tín dụng và số hóa thanh toán ở Việt Nam. Các số liệu khảo sát có mẫu số và cách phân nhóm khác nhau, dùng cho bối cảnh. Chương 2 và hình 7–9 mô tả kiến trúc Hybrid, xác minh chứng từ, Oracle, SBT, Stellar, Escrow, Anchor/Pool và quản lý khóa. Chương 3 mô tả phân khúc, hai luồng người dùng, các nhánh sự cố và đề mục phí/quỹ/hạn mức. Chương 4 và phần SWOT lặp lại mô tả lợi ích và rủi ro. Chương 5 nêu hướng MVP, Anchor, Sandbox sau Ideathon, vai trò đội ngũ và demo Testnet ở mức đề mục. Các bản diễn giải phía cuối bổ sung bảng thao tác người dùng, selfie, lựa chọn ví, danh mục dữ liệu và các biến thể khớp vốn, lãi, xử lý nợ xấu.
 
 Mục tiêu là cấp thêm cơ sở đánh giá cho sinh viên, người trẻ mới đi làm và lao động tự do thiếu lịch sử tín dụng hoặc tài sản bảo đảm. Người vay đăng ký, xác minh hồ sơ, liên kết ví, gửi bằng chứng, nhận kết quả, đề nghị vay và ký trả từng kỳ. Người cho vay xem điều khoản và tín nhiệm, tự quyết định, ký cấp vốn, theo dõi và nhận gốc/lãi. Đội vận hành xác minh hồ sơ và đối soát, Oracle ký chứng thực, bên cung cấp chứng từ xác nhận tính chính chủ và ngày thanh toán, Anchor dự kiến hỗ trợ chuyển đổi fiat. Escrow áp dụng các điều kiện đã chốt. Không có cam kết lợi nhuận hoặc hoàn vốn.
+
+## Ghi nhận rà soát trạng thái ban đầu
+
+- Trước khi điều chỉnh kiến trúc, [TASKS.md](../TASKS.md) từng đánh dấu hoàn tất P01 nhưng repository thực tế chưa có mã nguồn (`apps/`, `packages/`, `contracts/`). Đợt rà soát này chuẩn hóa lại tài liệu, đơn giản hóa hạ tầng phát triển để phù hợp đội ngũ Fintech và lập trình viên mới dùng Windows (không cần Docker), đồng thời khởi tạo và xác minh thực tế P01.
 
 ## Quyết định đề xuất cần phê duyệt
 
@@ -21,6 +25,7 @@ Mục tiêu là cấp thêm cơ sở đánh giá cho sinh viên, người trẻ 
 | D09 | Số liệu về khoảng 3–5 giây, phí, thử nghiệm toàn cầu và tuân thủ | Đo phí nền, phí tài nguyên và độ trễ đầu cuối trên Testnet. Phạm vi MVP là môi trường kỹ thuật thử nghiệm. Việc kết nối người dùng thật, thanh toán xuyên biên giới và Sandbox pháp lý cần đánh giá riêng. |
 | D10 | Nguồn chứng từ từ chối chia sẻ | Nếu không có API chính thức, chỉ chấp nhận kiểm tra thủ công qua kênh xác thực được duyệt. OCR hỗ trợ trích xuất. Giữ trạng thái thiếu bằng chứng nếu không kiểm chứng được. |
 | D11 | Phí, nợ quá hạn, trả trước, phân bổ và dư nợ đồng thời | MVP chưa thu phí nghiệp vụ. Đề xuất ưu tiên kỳ cũ theo lịch, trong kỳ gốc trước lãi, giữ tổng lãi cố định khi trả trước và giới hạn một khoản đang mở theo ví. Cần phê duyệt quy tắc trả trước, grace period, dư nợ theo người và quyền xử lý tranh chấp. |
+| D12 | Hạ tầng phát triển ban đầu yêu cầu Docker, PostgreSQL, NestJS, MinIO, KMS quá phức tạp cho nhóm Fintech và thành viên IT mới dùng Windows | Đã điều chỉnh stack phát triển cục bộ sang **Zero-Docker**: dùng `npm` workspaces (có sẵn theo Node.js), **React + Vite**, **Express + TypeScript**, **SQLite + Prisma** (mở xem trực tiếp bằng Prisma Studio, không cần cài PostgreSQL hay Docker), lưu chứng từ cục bộ có mã hóa qua adapter, gom logic tài chính/chấm điểm thuần TypeScript vào `packages/shared` để nhóm Fintech dễ đọc và kiểm thử. Khi triển khai môi trường thật có thể chuyển Prisma sang PostgreSQL, S3 và KMS mà không thay đổi nghiệp vụ lõi. |
 
 ## Rủi ro quyết định phạm vi
 

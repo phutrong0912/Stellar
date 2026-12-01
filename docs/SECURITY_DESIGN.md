@@ -2,24 +2,22 @@
 
 ## Danh tính và quyền
 
-- Đăng nhập web bằng thử thách chữ ký Stellar dạng XDR theo mẫu SEP-10 cần xác thực ở P03–P04. Server tạo nonce ngẫu nhiên, domain/origin, network, account và hạn ngắn, ký challenge theo giao thức, kiểm đúng template và quyền signer hiện hành theo loại tài khoản được hỗ trợ, rồi consume atomically. Không dùng challenge để chuyển tài sản. Kiểm thử tương thích Freighter, tài khoản multisig cần quyết định hỗ trợ rõ.
-- Cookie phiên `Secure, HttpOnly, SameSite`, rotation và thu hồi khi đăng xuất/đổi quyền. Kiểm tra CSRF trên request thay đổi, origin/CORS theo danh sách, rate limit cho đăng nhập, tải tài liệu và submit. Xác thực mạnh cho nhân sự, quyền theo vai trò và hồ sơ được giao. Cấm tự duyệt hồ sơ của mình. Quyền UI chỉ hỗ trợ điều hướng. Quyền API và chữ ký contract luôn được kiểm riêng.
-- Tách reviewer, operator, Oracle, signer, deployer và quản trị registry đa chữ ký. Oracle chỉ xuất bản hoặc thu hồi chứng thực. Người dùng ký trong ví. Không đưa seed, private key, mã truy cập hay dữ liệu KYC vào log, CI hoặc client bundle. Dùng KMS/HSM tương thích Stellar, audit ký, giới hạn service identity và diễn tập luân chuyển.
-- Escrow ghim asset/registry, không có quyền admin chuyển quỹ. Kiểm tra bytecode và contract ID đã deploy, issuer/trustline và cơ chế freeze/clawback nếu áp dụng, ký đúng domain mạng. Hạn chế ký các XDR có điều khoản hoặc phí thay đổi. Nếu mất ví, quy trình phục hồi tài khoản UI không thay quyền với khoản đang chạy. Rebind chứng thực cần chính sách riêng.
+- **Non-custodial 100%:** Người dùng tự giữ khóa bí mật trong ví **Freighter**. Backend và Frontend tuyệt đối không yêu cầu nhập seed phrase/secret key và không lưu khóa ví người dùng ở database hay log.
+- **Đăng nhập ví (Challenge-Response):** Server tạo nonce ngẫu nhiên có thời hạn ngắn gắn với `address`, `network = TESTNET` và `origin`; chỉ tạo cookie phiên (`HttpOnly`, `SameSite=Lax`) sau khi xác minh chữ ký và tiêu hủy nonce trong một transaction.
+- **Phân quyền rõ ràng:** Tách quyền `BORROWER`, `LENDER`, `REVIEWER`, `OPERATOR` ở API; cấm `REVIEWER` tự duyệt hồ sơ KYC hoặc chứng từ của chính mình; cấm `LENDER` tự cấp vốn cho khoản vay của chính mình (`lender != borrower`).
+- **Tách bí mật khỏi mã nguồn:** Các khóa thử nghiệm của hệ thống như `ORACLE_SIGNER_SECRET`, `SESSION_SECRET`, `DOCUMENT_ENCRYPTION_KEY` chỉ lưu trong tệp `.env` cục bộ (đã nằm trong `.gitignore`) khi chạy dev, hoặc KMS/Secret Manager khi triển khai lên server. Không commit bất kỳ khóa bí mật nào lên Git.
+- **Chặn nhầm mạng:** API kiểm tra biến môi trường `STELLAR_NETWORK` lúc khởi động và từ chối chạy nếu cấu hình là `PUBLIC` trong môi trường demo/phát triển.
 
-## Dữ liệu
+## Dữ liệu Off-chain và On-chain
 
-| Loại | Nơi xử lý và quyền |
+| Loại dữ liệu | Nơi lưu và biện pháp bảo vệ |
 | --- | --- |
-| CCCD, selfie, số điện thoại, địa chỉ, chi tiết thu nhập, chứng từ và mục đích | Off-chain. Mã hóa trên đường truyền và khi lưu, tách KMS, quyền đọc theo hồ sơ. Upload có URL một lần, giới hạn kích thước, kiểm định dạng thật và cách ly trước scan. |
-| Kết quả và lý do đánh giá đầy đủ | Off-chain, chủ thể và reviewer có thẩm quyền. Cấp/thu hồi đồng ý theo nguồn và mục đích, chặn xử lý mới sau thu hồi theo chính sách. |
-| Khoản vay, địa chỉ ví thử, điều khoản tối thiểu và cam kết tín nhiệm | On-chain theo whitelist và D02. Dấu vết ví và hash vẫn có thể liên kết danh tính. Salt bí mật chống dò và kiểm soát truy cập dữ liệu đối chiếu. |
-| Log vận hành và audit | Off-chain. Dùng ID tương quan, kết quả và thời gian, không ghi tài liệu, payload ký hoặc token phiên. Kho audit có quyền ghi nối tiếp, quyền đọc riêng. |
+| Hồ sơ KYC thử nghiệm, chứng từ điện/nước/học phí, mục đích vay chi tiết | **Off-chain:** Lưu tại SQLite/PostgreSQL và thư mục chứng từ cách ly (`storage/documents/`, nằm trong `.gitignore`), mã hóa AES-256-GCM trước khi ghi đĩa. Không lưu trong thư mục public của web. |
+| Kết quả chấm điểm chi tiết và lý do | **Off-chain:** Chỉ chủ hồ sơ và reviewer được xem đầy đủ; nếu thiếu dữ liệu hoặc chưa có policy đã duyệt thì chặn cấp hạn mức (`score = null`). |
+| Cam kết (`commitment` hash), mức tín nhiệm, điều khoản khoản vay và lịch sử thanh toán | **On-chain (Stellar Testnet):** Chỉ lưu dữ liệu ẩn danh hóa theo danh mục cho phép; dùng salt bí mật khi tạo hash để chống dò ngược danh tính. |
+| Log vận hành và `audit_events` | **Off-chain:** Ghi mã tương quan (`requestId`), hành động, thời gian và kết quả; không ghi token phiên, XDR nhạy cảm hay nội dung file chứng từ vào log. |
 
-Định nghĩa retention, hạn xóa bản sao/backup, cơ sở lưu nghĩa vụ và quy trình sửa sai, cung cấp dữ liệu, khiếu nại, thu hồi chứng thực trước khi xử lý người dùng thật. Dùng hồ sơ thử nghiệm không định danh. On-chain có thể công bố bản sửa hoặc thu hồi; lịch sử đã ghi vẫn có thể được đọc. Chuẩn bị kịch bản bằng chứng giả, Oracle lộ khóa, sai projection hoặc trustline bị chặn. Cô lập signer và dừng chuẩn bị giao dịch mới ở API khi sự cố; các quy tắc escrow đã deploy vẫn có hiệu lực trên chain. Phục hồi theo runbook, kiểm ledger trước khi mở lại.
+## Căn cứ pháp lý khi định hướng mở rộng thực tế
 
-## Xác minh pháp lý trước khi sử dụng thật
-
-Nghị định 94/2025/NĐ-CP là căn cứ xem xét hồ sơ Sandbox cho P2P và chấm điểm tín dụng. Đội pháp lý cần rà soát phạm vi được chấp thuận, đối tượng và địa bàn, đồng tiền pháp lý của hợp đồng, tài sản thanh toán, yêu cầu CIC/giới hạn dư nợ, pháp nhân, AML/KYC, lãi/phí, xử lý khiếu nại và thu hồi nợ. Cần đánh giá Anchor, chuyển đổi ngoại tệ, Pool và quỹ dự phòng riêng trước mọi cam kết. Mô hình Testnet không xác lập việc dự án đã được cấp phép. [Nghị định 94/2025/NĐ-CP](https://chinhphu.vn/?docid=213519&pageid=27160).
-
-Cần thẩm định phạm vi xử lý dữ liệu tín dụng, chia sẻ với trường/điện/nước, dữ liệu sinh trắc, bên xử lý, chuyển dữ liệu qua biên giới, thời hạn lưu/xóa và trách nhiệm thông báo sự cố. Việc công khai score hoặc tình trạng nợ gắn với ví cần đánh giá riêng khả năng tái nhận dạng, sửa sai và khiếu nại. [Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15](https://vanban.chinhphu.vn/?docid=214590&pageid=27160&typegroupid=3).
+- Mọi chạy thử hiện tại chỉ dùng **Stellar Testnet**, tài sản thử và **dữ liệu phi cá nhân** (mô phỏng).
+- Nếu phát triển sang Sandbox thực tế tại Việt Nam, cần đội pháp lý rà soát [Nghị định 94/2025/NĐ-CP](https://chinhphu.vn/?docid=213519&pageid=27160) (cơ chế thử nghiệm có kiểm soát P2P Lending & chấm điểm tín dụng) và [Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15](https://vanban.chinhphu.vn/?docid=214590&pageid=27160&typegroupid=3) trước khi xử lý tiền thật hoặc dữ liệu người dùng thật.

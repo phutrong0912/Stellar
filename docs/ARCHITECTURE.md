@@ -1,30 +1,28 @@
 # Kiến trúc hệ thống
 
-Stellar, Soroban, Hybrid và non-custodial là lựa chọn từ nguồn. Stack ứng dụng bên dưới là đề xuất. Thiết kế MVP dùng một tài sản thử và một lender mỗi khoản theo D01–D11 tại [phân tích](PROJECT_ANALYSIS.md).
+Stellar, Soroban, Hybrid và non-custodial là lựa chọn từ [STELLAR.md](../STELLAR.md). Stack ứng dụng bên dưới được tinh gọn theo quyết định **D12** trong [phân tích](PROJECT_ANALYSIS.md) để **không cần Docker**, chạy trực tiếp trên **Windows/Linux/macOS** chỉ với **Node.js LTS**, và tách riêng phần tính toán tài chính để các bạn học Fintech dễ đọc, kiểm tra và điều chỉnh.
 
 | Lớp | Công nghệ | Lý do |
 | --- | --- | --- |
-| Web | Next.js, React, TypeScript, Freighter | Web tiếng Việt, chia sẻ kiểu với API, ký XDR tại ví. Albedo là ứng viên từ nguồn, cần đánh giá riêng. |
-| Backend | Node.js LTS, NestJS, REST/OpenAPI, Stellar JS SDK | Modular monolith, ranh giới rõ cho định danh, chứng từ, tín nhiệm, khoản vay và giao dịch. Worker chạy tiến trình riêng cùng codebase. |
-| Lưu trữ | PostgreSQL, Prisma, object storage tương thích S3 và KMS | Ràng buộc giao dịch, outbox và đối soát trong PostgreSQL. Tệp chứng từ nằm trong bucket riêng, khóa do KMS quản lý. |
-| Blockchain | Rust, Soroban SDK, Stellar CLI, Stellar RPC, SAC | Rust/Wasm cho hai contract. RPC mô phỏng, nộp, truy vấn kết quả và sự kiện. SAC chuyển tài sản atomically với thay đổi trạng thái. |
-| Môi trường | pnpm workspace, Cargo workspace, Docker Compose, GitHub Actions theo nền tảng repo | Phát triển cục bộ, phiên bản ghim ở P01, CI tách khóa deploy và môi trường demo Testnet. |
+| Lõi nghiệp vụ Fintech | `packages/shared` (TypeScript thuần) | Chứa công thức tính lãi đơn, chia kỳ trả nợ theo đơn vị nhỏ nhất, quy tắc chấm điểm tín nhiệm và kiểu dữ liệu dùng chung cho Web và API. Dễ đọc, dễ kiểm thử bằng unit test. |
+| Web | React, Vite, TypeScript, Freighter API | Khởi động nhanh trên Windows, không lỗi hydration với ví trình duyệt Freighter, giao diện tiếng Việt, tóm tắt điều khoản trước khi ký XDR. |
+| Backend | Node.js LTS, Express, TypeScript, Zod, Stellar SDK | Mã nguồn đơn giản, dễ tiếp cận cho lập trình viên mới; kiểm tra quyền, trạng thái và tích hợp worker đối soát nhẹ trong cùng tiến trình dev. |
+| Lưu trữ | SQLite + Prisma ORM (dev) · Thư mục cục bộ mã hóa AES-256-GCM | Không cần cài PostgreSQL hay Docker/MinIO trên Windows; dữ liệu xem trực quan qua `npx prisma studio`. Có thể chuyển sang PostgreSQL/S3/KMS khi deploy thật. |
+| Blockchain | Rust, Soroban SDK, Stellar CLI, Stellar Testnet RPC, SAC | Hai smart contract `reputation` (SBT Registry) và `escrow` (Escrow ký quỹ). Bạn làm Web/API hàng ngày chỉ cần dùng Contract ID trên Testnet qua `.env`, không bắt buộc cài Rust. |
+| Môi trường | `npm` workspaces, script Node đa nền tảng, GitHub Actions | Dùng `npm` đi kèm Node.js, không dùng lệnh bash thuần (`cp`) trong setup, CI trên GitHub Actions tự kiểm tra cả TypeScript và Rust/Wasm. |
 
 ```mermaid
 flowchart LR
-  borrower["Người vay"] --> web["Web Next.js"]
+  borrower["Người vay"] --> web["Web React + Vite"]
   lender["Người cho vay"] --> web
-  web <-->|"Ký tại thiết bị"| wallet["Freighter"]
-  web --> api["API NestJS"]
+  web <-->|"Ký XDR tại thiết bị"| wallet["Ví Freighter"]
+  web --> api["API Express + Worker nhẹ"]
   reviewer["Nhân sự xác minh"] --> api
-  api --> pg["PostgreSQL"]
-  api --> files["Kho chứng từ riêng"]
-  source["Nguồn chứng từ được duyệt"] --> api
-  worker["Worker đối soát"] <--> pg
-  api --> rpc["Stellar RPC"]
-  worker <--> rpc
-  pg --> oracle["Oracle Verifier"]
-  oracle --> signer["Signer KMS hoặc HSM"]
+  api --> db["SQLite dev.db / Prisma"]
+  api --> files["Thư mục chứng từ cách ly (mã hóa)"]
+  api <--> shared["packages/shared (Scoring & Loan Math)"]
+  api --> rpc["Stellar Testnet RPC"]
+  api --> oracle["Oracle Signer (khóa Testnet trong .env / KMS)"]
   oracle --> rpc
   rpc --> escrow["Soroban Escrow"]
   rpc --> reputation["SBT Registry"]
@@ -32,11 +30,11 @@ flowchart LR
   escrow --> sac["SAC Testnet"]
 ```
 
-## Ranh giới và dữ liệu
+## Ranh giới dữ liệu và luồng vận hành
 
-Ledger xác định điều khoản đã ký, dòng tiền, trạng thái khoản vay và phiên bản chứng thực đã ghi. PostgreSQL xác định phiên, KYC, đồng ý, bản nháp, bản đầy đủ của đánh giá và các ý định gửi. Bản đọc công khai lấy từ projection theo ledger và danh sách trường được phép. API báo ledger đã đồng bộ, trạng thái còn chờ hoặc RPC suy giảm. Hồ sơ định danh, ảnh và chứng từ nằm trong kho riêng, liên kết qua khóa đối tượng khó đoán. Anchor tương lai đi qua adapter với phạm vi SEP và đối tác được xác nhận. Trạng thái chuyển đổi của Anchor và trạng thái khoản vay có vòng đời độc lập.
+Ledger xác định điều khoản đã ký, dòng tiền, trạng thái khoản vay và phiên bản chứng thực đã ghi. Cơ sở dữ liệu (SQLite ở dev, PostgreSQL ở production) quản lý phiên, KYC, đồng ý, bản nháp, hồ sơ chấm điểm chi tiết và trạng thái chuẩn bị/nộp giao dịch (`tx_intents`). Bản đọc công khai lấy từ projection đã đối soát theo ledger. API báo rõ mốc `asOfLedger` hoặc trạng thái khi RPC suy giảm. Hồ sơ định danh, ảnh và chứng từ nằm trong thư mục cách ly ngoài web root (mã hóa trước khi ghi đĩa), liên kết qua mã khóa ngẫu nhiên. Anchor tương lai đi qua adapter riêng khi có đối tác và hành lang pháp lý.
 
-Credit Scoring kiểm tra sự đồng ý, đối chiếu chủ thể, loại nghĩa vụ, đến hạn, đã trả, độ mới và trùng lặp, rồi đóng băng snapshot đầu vào cùng phiên bản chính sách. Reviewer xác minh nguồn và ghi lý do. Oracle kiểm tra hồ sơ được duyệt, tính lại hoặc kiểm tra kết quả xác định theo cùng policy, sau đó ký xuất bản. Version kết thúc khoản vay được tạo từ sự kiện đã đối soát và chính sách được duyệt, có dedup theo event. Xem [quyền riêng tư](SECURITY_DESIGN.md).
+Credit Scoring kiểm tra sự đồng ý (`consents`), đối chiếu chủ thể, loại nghĩa vụ, hạn thanh toán, ngày thanh toán thực tế, độ mới và chống trùng lặp, rồi đóng băng snapshot đầu vào cùng phiên bản chính sách. Reviewer xác minh nguồn chứng từ và ghi lý do. Oracle kiểm tra hồ sơ đã duyệt, tính lại theo đúng hàm xác định trong `packages/shared` và ký xuất bản lên `SBT Registry`. Khi khoản vay kết thúc trên chuỗi, worker đối soát ghi nhận sự kiện để cập nhật lịch sử tín nhiệm ở phiên bản tiếp theo.
 
 ```mermaid
 sequenceDiagram
@@ -46,15 +44,15 @@ sequenceDiagram
   participant O as Oracle
   participant S as SBT Registry
   B->>A: Ký thử thách ví, đồng ý và gửi chứng từ
-  A->>V: Chuyển hồ sơ cách ly tới hàng chờ xác minh
+  A->>V: Lưu hồ sơ cách ly và đưa vào hàng chờ xác minh
   alt Nguồn và chính sách hợp lệ
     V->>O: Snapshot đã duyệt
     O->>S: Ký xuất bản phiên bản chứng thực
-    S-->>A: Sự kiện qua RPC và worker
-    A-->>B: Kết quả và trạng thái đồng bộ
+    S-->>A: Sự kiện qua Testnet RPC
+    A-->>B: Kết quả, hạn mức và trạng thái đồng bộ
   else Thiếu bằng chứng hoặc chính sách
     V-->>A: Lý do và trạng thái hồ sơ
-    A-->>B: Yêu cầu bổ sung hoặc chờ duyệt
+    A-->>B: Yêu cầu bổ sung hoặc chặn cấp hạn mức
   end
 ```
 
@@ -64,32 +62,26 @@ sequenceDiagram
   actor L as Người cho vay
   participant A as Web và API
   participant E as Escrow qua Stellar RPC
-  participant W as Worker
   B->>A: Tạo bản nháp và ký XDR mở khoản
-  A->>E: Nộp giao dịch
-  E-->>W: LoanOpened
-  L->>A: Xem điều khoản và ký cấp toàn bộ vốn
-  A->>E: Nộp giao dịch
-  E-->>W: LoanFunded
+  A->>E: Nộp giao dịch (LoanOpened)
+  L->>A: Xem điều khoản và ký cấp đủ vốn
+  A->>E: Nộp giao dịch (LoanFunded)
   alt Người vay ký nhận trước hạn
     B->>A: Ký giao dịch nhận vốn
-    A->>E: Giải ngân qua SAC
-    E-->>W: LoanDisbursed
+    A->>E: Giải ngân qua SAC (LoanDisbursed)
     loop Thanh toán theo lịch
       B->>A: Ký trả gốc và lãi
-      A->>E: Nộp giao dịch trả nợ
-      E-->>W: LoanRepaid và LoanSettled nếu đủ
+      A->>E: Nộp giao dịch trả nợ (LoanRepaid / LoanSettled)
     end
   else Hết hạn nhận
-    W->>E: Kích hoạt hoàn vốn
-    E-->>W: LoanRefunded khi SAC chuyển thành công
+    A->>E: Kích hoạt hoàn vốn
+    E-->>A: Hoàn trả cho lender qua SAC (LoanRefunded)
   end
 ```
 
-## Điều phối giao dịch và vận hành
+## Điều phối giao dịch Stellar
 
-Build ý định nghiệp vụ, đọc tài khoản và trustline, mô phỏng Soroban, lắp footprint/auth và hạn hiệu lực, rồi cho ví hiển thị hợp đồng, tài sản, số tiền, người nhận, điều khoản và phí. Backend kiểm tra cấu trúc XDR và hash thân giao dịch đã chuẩn bị, chữ ký/ủy quyền phù hợp loại endpoint và network, rồi nộp. Một XDR hết hạn cần nonce/sequence và mô phỏng mới, cùng ID nghiệp vụ khi thử lại. Nộp lại cùng XDR khi trạng thái chưa rõ. Lỗi sequence do hai giao dịch cùng ví chỉ được dựng lại sau khi xác minh attempt cũ không còn khả năng thành công hoặc dựa vào khóa chống trùng ở contract tương ứng. Giao dịch qua RPC trực tiếp vẫn phải xuất hiện trong projection nếu hợp lệ. Vai trò LENDER ở API kiểm soát luồng ứng dụng. Trên Testnet, contract cho bất kỳ ví nào đủ điều kiện kỹ thuật và ký hợp lệ cấp vốn, vì role API không được đọc trên chuỗi. Nếu cần giới hạn người cho vay ở môi trường thật, phải duyệt cơ chế chứng thực quyền ở cấp contract trước khi deploy.
-
-Worker ưu tiên poll giao dịch đã biết và quét event theo cursor, lưu event cùng projection/cursor trong một giao dịch SQL. Sau gián đoạn, replay và đối chiếu snapshot contract. Nếu lịch sử RPC hết cửa sổ retention, backfill từ nguồn lưu trữ tin cậy hoặc ghi rõ khoảng thiếu và chặn tính điểm dựa trên khoảng đó. Mỗi lần redeploy/reset dùng deployment ID mới, vô hiệu cursor/ý định cũ và hiển thị lịch sử thử cũ riêng. Theo dõi lỗi signer, độ trễ ingest, TTL và refund/disbursement bị chặn. RPO, RTO và ngưỡng hiệu năng chờ chốt.
-
-Tài liệu kỹ thuật tham chiếu. [Ký XDR bằng Freighter](https://developers.stellar.org/docs/build/guides/freighter/sign-soroban-xdrs) · [Lưu trữ Soroban](https://developers.stellar.org/docs/learn/fundamentals/contract-development/storage).
+1. Backend dựng ý định giao dịch (`tx_intents`), kiểm tra tài khoản, trustline và mô phỏng Soroban qua Stellar Testnet RPC.
+2. Backend trả `unsignedXdr` cùng `summary` tiếng Việt (hợp đồng, tài sản, số tiền, người nhận, điều khoản, phí dự kiến) để Freighter hiển thị rõ cho người dùng ký.
+3. Backend xác minh XDR trả về khớp thân giao dịch đã chuẩn bị, đúng mạng `TESTNET` (chặn tuyệt đối `PUBLIC` ở môi trường demo) và đúng chữ ký trước khi gửi lên RPC.
+4. Worker nhẹ trong API định kỳ quét sự kiện contract theo `chain_checkpoints`, đảm bảo idempotent khi nhận trùng sự kiện hoặc RPC gián đoạn.

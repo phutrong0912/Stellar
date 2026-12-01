@@ -1,25 +1,33 @@
 # Thiết kế cơ sở dữ liệu
 
-PostgreSQL quản lý dữ liệu off-chain và projection. Tài liệu mô tả schema logic đề xuất, gồm PK mặc định `id uuid` trừ khi nêu khác. FK, thời gian UTC theo `timestamptz`, mã enum và điều kiện CHECK phải có trong migration. Dùng `numeric(39,0)` kèm kiểm tra miền i128 và giới hạn sản phẩm, chỉ truyền tiền dưới dạng chuỗi đơn vị nguyên. Lãi suất trường `rate_bps` là số nguyên. Ledger timestamp và ledger sequence lưu riêng. Không dùng float cho tiền và lãi.
+Cơ sở dữ liệu quản lý dữ liệu off-chain và bản projection từ Stellar Ledger. Ở môi trường phát triển cục bộ trên Windows/Linux/macOS, dự án dùng **SQLite + Prisma ORM** (`apps/api/prisma/dev.db`) để không cần cài Docker hay PostgreSQL; cấu trúc bảng tuân chuẩn quan hệ chặt chẽ để dễ chuyển sang PostgreSQL khi triển khai thật.
+
+## Quy ước kiểu dữ liệu tài chính (Bắt buộc)
+
+- **Tuyệt đối không dùng `Float` cho tiền và lãi suất.**
+- Số tiền lưu dưới dạng **chuỗi số nguyên đơn vị nhỏ nhất** (`String`, ví dụ `"10000000"` tương ứng `1.0000000` tài sản 7 chữ số thập phân trên Stellar) và kiểm tra miền dương hợp lệ bằng `BigInt` / `i128` trước khi lưu hoặc chuyển sang Soroban.
+- Lãi suất (`rateBps`) lưu dạng số nguyên basis points (`Int`, ví dụ `1200` = `12.00%/năm`).
+- Thời gian lưu UTC (`DateTime`), tách riêng `ledgerSequence` và `ledgerClosedAt` với dữ liệu đối soát từ chuỗi.
+
+## Danh mục bảng cốt lõi (12 bảng tinh gọn)
 
 | Bảng | Trường chính và ràng buộc |
 | --- | --- |
-| `users`, `user_roles` | `users(status, created_at)`. `user_roles(user_id, role)` khóa ghép, FK tới users. |
-| `wallets`, `wallet_challenges`, `sessions` | `wallets(user_id, network, address, verified_at, revoked_at)`, UNIQUE network/address và tối đa một ví hoạt động mỗi user/network theo đề xuất. Challenge có `nonce_digest, address, network, origin, expires_at, consumed_at`. Phiên có `user_id, wallet_id, token_digest, expires_at, revoked_at`. Consume challenge và tạo phiên atomically. |
-| `kyc_cases`, `consents`, `documents` | Case có subject, reviewer, trạng thái, mã lý do và hồ sơ mã hóa. Consent có phạm vi nguồn/mục đích, version, thời điểm cấp/rút. Document có owner, case tùy loại, key riêng, trạng thái scan, loại, retention. |
-| `payment_evidence` | `user_id, document_id, consent_id, source_type, obligation_fingerprint, due_at, paid_at, amount, currency, verification_status, reviewer_id`. Chỉ dùng hàng VERIFIED còn hiệu lực. Unique fingerprint nghiệp vụ trong tập đã xác minh, fingerprint tính có khóa để chống dò từ điển. |
-| `scoring_policies`, `score_assessments`, `assessment_evidence` | Policy có version duy nhất, cấu hình và thời điểm duyệt. Assessment có `user_id, wallet_id, policy_id, outcome, score, max_amount, reason_codes, evidence_cutoff, commitment`. Score/limit nullable khi chưa đủ điều kiện. Bảng nối dùng khóa ghép assessment/evidence. |
-| `deployments`, `attestations` | Deployment có network, generation, hai contract ID, asset code/issuer/SAC, WASM hash và mốc bắt đầu. Attestation có assessment, deployment, wallet, version, expiry, trạng thái và event xác nhận. Unique deployment/wallet/version. |
-| `loan_drafts` | Chủ thể, tham số dự thảo, mục đích mã hóa, bản điều khoản bất biến sau khi prepare, terms hash, wallet, random loan ID và deployment. Bản sửa tạo revision mới. |
-| `loans`, `installments` | Loan projection có deployment, loan ID trên chuỗi, borrower/lender address, asset, principal, rate, terms hash, trạng thái, thời hạn và ledger/version cuối. UNIQUE deployment/loan ID. Kỳ trả có loan FK, ordinal, due_at, principal_due, interest_due và số đã phân bổ. UNIQUE loan/ordinal. |
-| `repayments` | Loan FK, event FK UNIQUE, operation ID, tiền nhận, phân bổ gốc/lãi và thời gian ledger. UNIQUE loan/operation ID. Tổng khoản trả bằng tổng phân bổ. |
-| `tx_intents`, `tx_attempts` | Intent có actor/scope, action, idempotency key và request digest, deployment, operation ID. UNIQUE actor/scope/action/key. Attempt có intent FK, attempt ordinal, body hash, tx hash, hạn, RPC status, mã lỗi. UNIQUE deployment/tx hash và intent/ordinal. |
-| `chain_events`, `chain_checkpoints`, `outbox_jobs` | Event có deployment, ledger, tx hash, event ID, schema version và payload theo whitelist. UNIQUE deployment/event ID. Checkpoint có deployment/stream/cursor. Job có loại, dedup key, retry, lease và lịch chạy. |
-| `audit_events` | Actor, hành động, entity ID, outcome, request ID, timestamp, metadata tối thiểu. Chỉ ghi nối tiếp bằng tài khoản DB giới hạn quyền. |
+| `users` | `id`, `status`, `rolesJson` (danh sách vai trò đã duyệt: `BORROWER`, `LENDER`, `REVIEWER`, `OPERATOR`), `createdAt`. |
+| `wallets` | `userId`, `network` (mặc định `TESTNET`), `address` (`UNIQUE(network, address)`), `verifiedAt`, `revokedAt`. |
+| `wallet_challenges` & `sessions` | Challenge có `nonceDigest`, `address`, `network`, `expiresAt`, `consumedAt`. Session có `userId`, `walletId`, `tokenDigest`, `expiresAt`, `revokedAt`. Consume challenge và tạo phiên trong một transaction. |
+| `kyc_cases` | `userId`, `reviewerId`, `status`, `reasonCode`, `encryptedProfile`, `expectedVersion`, `reviewedAt`. Cấm reviewer tự duyệt hồ sơ của chính mình. |
+| `consents` & `documents` | Consent theo `userId`, `purpose`, `sourceType`, `noticeVersion`, `grantedAt`, `revokedAt`. Document lưu `storageKey` trong thư mục cách ly, `mimeType`, `sizeBytes`, `scanStatus`, `sha256`. |
+| `payment_evidence` | `userId`, `documentId`, `consentId`, `sourceType`, `obligationFingerprint`, `dueAt`, `paidAt`, `amount`, `currency`, `verificationStatus`, `reviewerId`. Chỉ chứng từ `VERIFIED` mới được chấm điểm; chống tính trùng theo `obligationFingerprint`. |
+| `scoring_policies` & `score_assessments` | Policy lưu `version` duy nhất, cấu hình trọng số/ngưỡng/hạn mức JSON và `approvedAt`. Assessment lưu `userId`, `walletId`, `policyId`, `outcome`, `score`, `maxAmount`, `reasonCodesJson`, `commitment`, `evidenceCutoff`. Nếu thiếu bằng chứng/policy thì `score = null`, `maxAmount = null` và chặn vay. |
+| `attestations` | `assessmentId`, `network`, `registryContractId`, `walletAddress`, `version`, `expiresAt`, `status`, `txHash`, `ledgerSequence`. `UNIQUE(registryContractId, walletAddress, version)`. |
+| `loan_drafts` | `borrowerId`, `walletAddress`, `loanIdHex`, `principal`, `rateBps`, `termDays`, `purposeEncrypted`, `scheduleJson`, `termsHash`, `revision`, `status`. Bản đã ký XDR không cho sửa. |
+| `loans` & `installments` | Projection theo ledger: `loanIdHex` duy nhất theo deployment, `borrowerAddress`, `lenderAddress`, `assetSacId`, `principal`, `rateBps`, `termDays`, `status`, `lastLedger`. Kỳ trả có `loanId`, `ordinal`, `dueAt`, `principalDue`, `interestDue`, `principalPaid`, `interestPaid`. |
+| `repayments` | `loanId`, `paymentIdHex`, `txHash`, `eventId`, `amount`, `principalAllocated`, `interestAllocated`, `ledgerSequence`, `ledgerClosedAt`. `UNIQUE(loanId, paymentIdHex)` chống ghi trùng; `amount == principalAllocated + interestAllocated`. |
+| `tx_intents`, `chain_checkpoints`, `audit_events` | `tx_intents` lưu `actorId`, `action`, `idempotencyKey`, `requestDigest`, `unsignedXdrHash`, `txHash`, `status`, `expiresAt`. `chain_checkpoints` lưu cursor quét event theo contract. `audit_events` chỉ ghi nối tiếp (append-only) cho hành động duyệt KYC, chứng từ, chấm điểm và giao dịch. |
 
 ```mermaid
 erDiagram
-  USERS ||--o{ USER_ROLES : "có"
   USERS ||--o{ WALLETS : "liên kết"
   WALLETS ||--o{ SESSIONS : "xác thực"
   USERS ||--o{ KYC_CASES : "nộp"
@@ -29,19 +37,13 @@ erDiagram
   CONSENTS ||--o{ PAYMENT_EVIDENCE : "cho phép"
   SCORING_POLICIES ||--o{ SCORE_ASSESSMENTS : "áp dụng"
   WALLETS ||--o{ SCORE_ASSESSMENTS : "được đánh giá"
-  SCORE_ASSESSMENTS ||--o{ ASSESSMENT_EVIDENCE : "ghi đầu vào"
-  PAYMENT_EVIDENCE ||--o{ ASSESSMENT_EVIDENCE : "được sử dụng"
-  SCORE_ASSESSMENTS ||--o{ ATTESTATIONS : "được chứng thực"
-  DEPLOYMENTS ||--o{ ATTESTATIONS : "ghi nhận"
-  DEPLOYMENTS ||--o{ LOANS : "ghi nhận"
+  SCORE_ASSESSMENTS ||--o{ ATTESTATIONS : "chứng thực"
   WALLETS ||--o{ LOAN_DRAFTS : "tạo"
   LOANS ||--o{ INSTALLMENTS : "lập lịch"
   LOANS ||--o{ REPAYMENTS : "nhận"
-  DEPLOYMENTS ||--o{ CHAIN_EVENTS : "phát"
-  CHAIN_EVENTS ||--o| REPAYMENTS : "xác nhận"
-  DEPLOYMENTS ||--o{ TX_INTENTS : "định tuyến"
-  TX_INTENTS ||--o{ TX_ATTEMPTS : "thử gửi"
-  DEPLOYMENTS ||--o{ CHAIN_CHECKPOINTS : "đối soát"
 ```
 
-Địa chỉ lender/borrower trong projection là giá trị ledger, tách liên kết tài khoản nội bộ. Chỉ mục `loans(deployment_id, status, ledger_sequence, id)`, theo borrower/lender, `installments(loan_id, due_at)`, `outbox_jobs(status, next_attempt_at)` và `chain_events(deployment_id, ledger_sequence)`. Worker khóa hàng khi lease, dùng khóa duy nhất để loại giao dịch trùng và cập nhật projection theo thứ tự ledger/event. Không dùng kiểu xóa cascade từ tài khoản sang lịch sử tài chính đã xác nhận. Tách dữ liệu có thể xóa, keep theo căn cứ hợp lệ hoặc ẩn danh ở DB khi retention kết thúc. Thực hiện backup mã hóa, thử restore và đối soát sau restore theo [kế hoạch kiểm thử](TESTING_PLAN.md).
+## Xem và quản lý dữ liệu dễ dàng trên Windows
+
+- Chạy `npm run db:studio` để mở giao diện bảng dữ liệu trực quan trên trình duyệt.
+- Không xóa cascade từ `users` sang các bảng tài chính (`loans`, `repayments`, `audit_events`) để giữ toàn vẹn lịch sử đối soát.

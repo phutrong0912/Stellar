@@ -1,32 +1,28 @@
 # Tiến độ dự án
 
-Chủ dự án đã phê duyệt kế hoạch và yêu cầu triển khai P01. Dùng [lộ trình](docs/IMPLEMENTATION_PLAN.md) cho phụ thuộc và tiêu chí nghiệm thu, [kế hoạch kiểm thử](docs/TESTING_PLAN.md) cho bằng chứng và [bảng quyết định](docs/PROJECT_ANALYSIS.md) cho giả định cần chốt.
+Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc và tiêu chí nghiệm thu tại [lộ trình triển khai](docs/IMPLEMENTATION_PLAN.md), kịch bản kiểm thử tại [kế hoạch kiểm thử](docs/TESTING_PLAN.md) và các quyết định thiết kế (bao gồm **D12** — tối ưu cho nhóm Fintech và máy Windows không cần Docker) tại [phân tích dự án](docs/PROJECT_ANALYSIS.md).
 
 ## Thiết kế
 
-- [x] Đọc đặc tả nguồn, bảng và hình minh họa; ghi nhận mâu thuẫn và quyết định mở.
-- [x] Soạn bộ tài liệu và sơ đồ thiết kế.
-- [x] Chủ dự án duyệt kế hoạch, stack và khởi tạo trên Testnet. Các quyết định nghiệp vụ D01–D11 vẫn theo cổng nghiệm thu của từng pha.
+- [x] Đọc đặc tả nguồn [STELLAR.md](STELLAR.md), ghi nhận mâu thuẫn và quyết định mở.
+- [x] Soạn và tinh gọn bộ tài liệu thiết kế phù hợp nhóm Fintech & lập trình viên mới trên Windows (không Docker).
+- [ ] Chủ dự án rà soát và chốt các tham số chính sách nghiệp vụ (trọng số điểm, ngưỡng hạn mức, lãi suất mẫu, grace period) ở P02–P04.
 
 ## Triển khai
 
-- [x] P01 Khởi tạo workspace, môi trường và cấu hình CI. Xem bằng chứng nghiệm thu bên dưới.
-- [ ] P02 Database, API và worker nền tảng.
-- [ ] P03 Danh tính, phiên, người dùng và KYC.
-- [ ] P04 Ví, trustline và giao dịch Stellar Testnet.
-- [ ] P05 Reputation Registry và Soroban Escrow.
-- [ ] P06 Xác minh chứng từ, Credit Scoring và Oracle.
-- [ ] P07 Luồng cho vay, giải ngân, trả nợ, hoàn vốn và đối soát.
-- [ ] P08 Frontend và kiểm thử tích hợp.
-- [ ] P09 Bảo mật, phục hồi và đo hiệu năng.
-- [ ] P10 Triển khai demo Testnet, bàn giao tài liệu và đánh giá Anchor/Sandbox.
+- [x] P01 Khởi tạo workspace Windows-friendly (`npm` workspaces, `apps/web`, `apps/api`, `packages/shared`, `contracts/`), SQLite + Prisma, script setup/smoke và CI. Xem bằng chứng nghiệm thu bên dưới.
+- [ ] P02 Schema 12 bảng Prisma, API nền tảng và module công thức tài chính + Credit Scoring trong `packages/shared`.
+- [ ] P03 Đăng nhập ví Freighter Testnet, phân quyền, consent, KYC thử nghiệm và hàng chờ Reviewer duyệt chứng từ.
+- [ ] P04 Hoàn thiện và deploy Soroban Smart Contract (`reputation` & `escrow`) lên Stellar Testnet; tích hợp Oracle xuất bản SBT.
+- [ ] P05 Luồng vay, cấp vốn, giải ngân, trả nợ, hoàn vốn và worker đối soát ledger.
+- [ ] P06 Hoàn thiện giao diện tiếng Việt, kiểm thử E2E trên Stellar Testnet và tài liệu thuyết trình/demo.
 
-Mỗi mục hoàn tất ghi bằng chứng vào PR hoặc báo cáo kiểm thử liên quan và cập nhật các giả định đã được duyệt trong tài liệu. Duy trì trạng thái chưa hoàn tất cho cổng phê duyệt, ca kiểm thử bị chặn và hạng mục phụ thuộc đối tác.
+> **Nguyên tắc cập nhật:** Chỉ đánh dấu `[x]` khi mã nguồn tồn tại trong repository và đã chạy kiểm thử đạt yêu cầu kèm bằng chứng cụ thể bên dưới.
 
 ## Bằng chứng P01
 
-- [x] pnpm cài dependencies và tái kiểm tra lockfile. Lint, Prisma validate/generate và build web/API thành công.
-- [x] Web và API khởi động, smoke test kết nối PostgreSQL 17.12 và Stellar Testnet RPC. API từ chối cấu hình `PUBLIC` và trả HTTP 503 khi dừng PostgreSQL.
-- [x] Rustfmt, Clippy và hai unit test contract đạt. Stellar CLI build và đọc được giao diện của hai tệp Wasm cục bộ.
-- [x] Gitleaks quét tệp dự án, actionlint kiểm workflow, Docker Compose kiểm tra manifest.
-- [ ] Chạy workflow trên GitHub Actions và khởi động PostgreSQL qua Docker Compose khi có runner và Docker Engine. Kết nối DB đã được xác minh trực tiếp với PostgreSQL tạm.
+- [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.
+- [x] `npm run db:validate`, `npm run lint`, `npm test` (6 test `packages/shared`, 3 test `apps/api` gồm chặn mạng `PUBLIC` và trả HTTP 503 khi DB lỗi) và `npm run build` đạt.
+- [x] `npm run dev` + `npm run smoke` xác nhận Web (3000), API (3001), SQLite (`db=true`) và Stellar Testnet RPC (`rpc=true`, ledger `6023615`) hoạt động thực tế.
+- [x] `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (2/2 test đạt) và `stellar contract build` xuất ra `reputation.wasm` (450 bytes) và `escrow.wasm` (446 bytes) với hàm `version`.
+- [ ] Chạy workflow `.github/workflows/ci.yml` trên GitHub Actions sau khi push lên remote.
