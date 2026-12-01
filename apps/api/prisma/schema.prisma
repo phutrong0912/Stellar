@@ -1,0 +1,22 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Bảng P01 khởi tạo cấu hình deployment trên Stellar Testnet.
+// Các bảng nghiệp vụ (users, kyc_cases, loans, repayments...) được bổ sung ở P02.
+model Deployment {
+  id                   String   @id @default(uuid())
+  network              String   @default("TESTNET")
+  generation           Int      @default(1)
+  reputationContractId String?
+  escrowContractId     String?
+  assetCode            String   @default("USDC")
+  assetSacId           String?
+  active               Boolean  @default(true)
+  createdAt            DateTime @default(now())
+}

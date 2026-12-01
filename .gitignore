@@ -1,0 +1,27 @@
+# Dependencies & builds
+node_modules/
+dist/
+build/
+.vite/
+
+# Environment & secrets (NEVER commit secrets)
+.env
+.env.local
+.env.*.local
+
+# Local SQLite database & isolated off-chain storage
+apps/api/prisma/dev.db
+apps/api/prisma/dev.db-journal
+apps/api/prisma/test.db
+apps/api/prisma/test.db-journal
+storage/
+
+# Rust / Soroban build artifacts
+contracts/target/
+contracts/.stellar/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,91 @@
+import express, { type Express } from 'express';
+import cors from 'cors';
+import type {
+  HealthResponse,
+  ReadyResponse,
+  StellarConfigResponse,
+} from '@stellar-p2p/shared';
+import type { AppConfig } from './config.js';
+
+export interface AppDependencies {
+  config: AppConfig;
+  checkDb: () => Promise<{ ok: boolean; error?: string }>;
+  checkRpc: () => Promise<{
+    ok: boolean;
+    passphrase?: string;
+    latestLedger?: number;
+    error?: string;
+  }>;
+}
+
+function buildAllowedOrigins(webOrigin: string): string[] {
+  const origins = new Set(
+    webOrigin
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  );
+  for (const origin of Array.from(origins)) {
+    if (origin.includes('://localhost:')) {
+      origins.add(origin.replace('://localhost:', '://127.0.0.1:'));
+    } else if (origin.includes('://127.0.0.1:')) {
+      origins.add(origin.replace('://127.0.0.1:', '://localhost:'));
+    }
+  }
+  return Array.from(origins);
+}
+
+export function createApp({ config, checkDb, checkRpc }: AppDependencies): Express {
+  const app = express();
+  const allowedOrigins = buildAllowedOrigins(config.webOrigin);
+
+  app.use(
+    cors({
+      origin: allowedOrigins,
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '1mb' }));
+
+  app.get('/v1/health', (_req, res) => {
+    const body: HealthResponse = {
+      status: 'ok',
+      network: config.stellarNetwork,
+      timestamp: new Date().toISOString(),
+    };
+    res.status(200).json(body);
+  });
+
+  app.get('/v1/health/ready', async (_req, res) => {
+    const [database, stellarRpc] = await Promise.all([checkDb(), checkRpc()]);
+    const allOk = database.ok && stellarRpc.ok;
+
+    const body: ReadyResponse = {
+      status: allOk ? 'ready' : 'degraded',
+      network: config.stellarNetwork,
+      checks: {
+        database,
+        stellarRpc,
+      },
+      timestamp: new Date().toISOString(),
+    };
+
+    res.status(allOk ? 200 : 503).json(body);
+  });
+
+  app.get('/v1/config/stellar', (_req, res) => {
+    const body: StellarConfigResponse = {
+      network: config.stellarNetwork,
+      rpcUrl: config.stellarRpcUrl,
+      horizonUrl: config.stellarHorizonUrl,
+      reputationContractId: config.reputationContractId,
+      escrowContractId: config.escrowContractId,
+      assetCode: config.assetCode,
+      assetSacId: config.assetSacId,
+      decimals: config.assetDecimals,
+    };
+    res.status(200).json(body);
+  });
+
+  return app;
+}

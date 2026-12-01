@@ -1,0 +1,31 @@
+{
+  "name": "stellar-p2p-lending",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nền tảng P2P Micro Lending dựa trên điểm tín nhiệm On-chain (Stellar Testnet & Soroban)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "concurrently -n API,WEB -c cyan,green \"npm --workspace=@stellar-p2p/api run dev\" \"npm --workspace=@stellar-p2p/web run dev\"",
+    "build": "npm --workspace=@stellar-p2p/shared run build && npm --workspace=@stellar-p2p/api run build && npm --workspace=@stellar-p2p/web run build",
+    "lint": "npm --workspace=@stellar-p2p/shared run lint && npm --workspace=@stellar-p2p/api run lint && npm --workspace=@stellar-p2p/web run lint",
+    "test": "npm --workspace=@stellar-p2p/shared run test && npm --workspace=@stellar-p2p/api run test",
+    "db:generate": "node scripts/prisma.mjs generate",
+    "db:validate": "node scripts/prisma.mjs validate",
+    "db:push": "node scripts/prisma.mjs db push --skip-generate",
+    "db:studio": "node scripts/prisma.mjs studio",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
