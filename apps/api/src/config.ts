@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { StellarNetwork } from '@stellar-p2p/shared';
 
 const envSchema = z.object({
+  SAMPLE_REVIEWER_TOKEN: z.union([z.literal(''), z.string().regex(/^[0-9a-f]{64}$/)]).default(''),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
   DATABASE_URL: z.string().min(1).default('file:./dev.db'),
@@ -17,6 +18,7 @@ const envSchema = z.object({
 
 export interface AppConfig {
   port: number;
+  sampleReviewerToken: string | null;
   webOrigin: string;
   databaseUrl: string;
   stellarNetwork: StellarNetwork;
@@ -40,6 +42,7 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   return {
     port: parsed.PORT,
+    sampleReviewerToken: parsed.SAMPLE_REVIEWER_TOKEN || null,
     webOrigin: parsed.WEB_ORIGIN,
     databaseUrl: parsed.DATABASE_URL,
     stellarNetwork: 'TESTNET',

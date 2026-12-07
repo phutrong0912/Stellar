@@ -47,3 +47,7 @@ erDiagram
 
 - Chạy `npm run db:studio` để mở giao diện bảng dữ liệu trực quan trên trình duyệt.
 - Không xóa cascade từ `users` sang các bảng tài chính (`loans`, `repayments`, `audit_events`) để giữ toàn vẹn lịch sử đối soát.
+
+## Dữ liệu hồ sơ mẫu
+
+`SampleIntakeCase`, `SampleIntakeDocument` và `SampleIntakeEvent` là ba bảng SQLite dành cho quy trình mẫu. Hồ sơ lưu mã băm của mã truy cập người nộp. Chứng từ lưu ảnh chụp thông tin danh mục mẫu ở thời điểm đính kèm, gồm tiêu đề, nguồn và kỳ. Lịch sử mỗi phiên bản lưu hành động, vai trò và lý do mẫu. Khi nộp lại cùng loại chứng từ sau yêu cầu bổ sung, bản trước được giữ với trạng thái `SUPERSEDED`.

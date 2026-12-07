@@ -19,6 +19,12 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 
 > **Nguyên tắc cập nhật:** Chỉ đánh dấu `[x]` khi mã nguồn tồn tại trong repository và đã chạy kiểm thử đạt yêu cầu kèm bằng chứng cụ thể bên dưới.
 
+## Phần hồ sơ mẫu của P02–P03
+
+- Lưu hồ sơ và chứng từ mẫu trong SQLite. Người nộp gửi, xem lý do yêu cầu bổ sung, thêm/thay chứng từ và gửi lại từ giao diện Web.
+- Có hàng chờ người duyệt cục bộ, kết quả xác minh hoặc không hợp lệ, lịch sử thao tác và kiểm tra phiên bản khi cập nhật.
+- Chấm điểm và chính sách hạn mức của hồ sơ vẫn chờ Fintech. KYC thật, tải tệp thật và đăng nhập Freighter thuộc phần triển khai sau.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.

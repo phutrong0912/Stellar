@@ -27,6 +27,12 @@ Mục tiêu là cấp thêm cơ sở đánh giá cho sinh viên, người trẻ 
 | D11 | Phí, nợ quá hạn, trả trước, phân bổ và dư nợ đồng thời | MVP chưa thu phí nghiệp vụ. Đề xuất ưu tiên kỳ cũ theo lịch, trong kỳ gốc trước lãi, giữ tổng lãi cố định khi trả trước và giới hạn một khoản đang mở theo ví. Cần phê duyệt quy tắc trả trước, grace period, dư nợ theo người và quyền xử lý tranh chấp. |
 | D12 | Hạ tầng phát triển ban đầu yêu cầu Docker, PostgreSQL, NestJS, MinIO, KMS quá phức tạp cho nhóm Fintech và thành viên IT mới dùng Windows | Đã điều chỉnh stack phát triển cục bộ sang **Zero-Docker**: dùng `npm` workspaces (có sẵn theo Node.js), **React + Vite**, **Express + TypeScript**, **SQLite + Prisma** (mở xem trực tiếp bằng Prisma Studio, không cần cài PostgreSQL hay Docker), lưu chứng từ cục bộ có mã hóa qua adapter, gom logic tài chính/chấm điểm thuần TypeScript vào `packages/shared` để nhóm Fintech dễ đọc và kiểm thử. Khi triển khai môi trường thật có thể chuyển Prisma sang PostgreSQL, S3 và KMS mà không thay đổi nghiệp vụ lõi. |
 
+## Hồ sơ và duyệt chứng từ mẫu
+
+Triển khai trước phần tiếp nhận và duyệt theo D08 và D10 với dữ liệu giả lập có sẵn, khi chính sách tín nhiệm còn chờ Fintech. Các nhóm hồ sơ mẫu phục vụ kiểm thử luồng. Danh mục chứng từ mẫu không đặt điều kiện đủ để xét vay. Phiên người nộp dùng mã ngẫu nhiên giữ trong trình duyệt và API lưu mã băm. Người duyệt cục bộ dùng mã riêng. Xác minh ở đây là quyết định mô phỏng, tách khỏi KYC thật và xác thực chứng từ bên thứ ba.
+
+Sau khi có yêu cầu bổ sung, người nộp phải thêm ít nhất một chứng từ trước khi gửi lại. Nếu nộp lại một loại chứng từ, hệ thống giữ bản trước để tra lịch sử và đánh dấu đã được thay thế.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).

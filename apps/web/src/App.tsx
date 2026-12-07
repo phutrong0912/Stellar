@@ -10,6 +10,8 @@ import {
   type VerifiedEvidenceInput,
 } from '@stellar-p2p/shared';
 
+import { SampleOnboarding } from './SampleOnboarding.js';
+
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:3001';
 
 const SAMPLE_EVIDENCES: VerifiedEvidenceInput[] = [
@@ -120,6 +122,8 @@ export function App() {
         </p>
         <span className="badge">Non-custodial · Hybrid Off-chain/On-chain · Zero-Docker Dev</span>
       </header>
+
+      <SampleOnboarding apiBase={API_BASE} />
 
       <section className="grid">
         <div className="card">

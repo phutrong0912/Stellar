@@ -14,6 +14,7 @@ dotenv.config({ path: path.join(repoRoot, '.env') });
 const config = parseConfig(process.env);
 const app = createApp({
   config,
+  sampleDb: prisma,
   checkDb: () => checkDatabaseReady(prisma),
   checkRpc: () => checkStellarRpcReady(config.stellarRpcUrl),
 });

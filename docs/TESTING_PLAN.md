@@ -17,4 +17,6 @@ Kiểm thử đơn vị (unit) và tích hợp chạy trực tiếp trên máy c
 | T11 N02/N05 | Testnet và UI | Kiểm tra giao diện tiếng Việt trên desktop/mobile, tóm tắt điều khoản trước khi ký Freighter, thông báo rõ khi ví từ chối ký hoặc RPC chậm. |
 | T12 F06 | Nghiên cứu mở rộng | Đánh giá tích hợp Anchor sandbox (SEP-10/SEP-24) sau khi hoàn thành luồng Testnet cốt lõi. |
 
+Kiểm thử tích hợp hồ sơ mẫu dùng một cơ sở SQLite tạm. Kịch bản đi qua tạo và tải lại hồ sơ, hạn chế quyền, gửi duyệt, yêu cầu bổ sung, thay chứng từ, gửi lại, xác minh và từ chối. Kiểm tra phiên bản cũ bị từ chối, hai lệnh thêm chứng từ đồng thời chỉ ghi một lần, lịch sử đầy đủ và dữ liệu còn khi mở lại SQLite.
+
 Cập nhật bằng chứng kiểm thử vào [TASKS.md](../TASKS.md) và [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) sau mỗi pha.

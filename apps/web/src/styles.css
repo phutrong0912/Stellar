@@ -162,3 +162,61 @@ th {
   border-radius: 8px;
   font-size: 0.88rem;
 }
+
+.sample-intake {
+  margin-bottom: 24px;
+}
+
+.sample-intake .grid {
+  align-items: start;
+  margin: 16px 0 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.sample-intake h3 {
+  margin: 0 0 10px;
+}
+
+.sample-intake button, .sample-intake select, .sample-intake textarea {
+  font: inherit;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.sample-intake button {
+  color: #fff;
+  background: #1e3a8a;
+  cursor: pointer;
+}
+
+.sample-intake button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.sample-intake form, .sample-case {
+  display: grid;
+  gap: 10px;
+}
+
+.sample-intake input, .sample-intake select, .sample-intake textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.sample-intake p, .sample-intake ul {
+  margin: 0;
+}
+
+.sample-intake ul {
+  padding-left: 22px;
+}
+
+.sample-intake .pill {
+  margin-top: 10px;
+}
+
+.sample-case {
+  margin-top: 12px;
+}

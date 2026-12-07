@@ -20,3 +20,46 @@ model Deployment {
   active               Boolean  @default(true)
   createdAt            DateTime @default(now())
 }
+
+// Local fixtures for the intake flow. They are independent of real KYC and scoring.
+model SampleIntakeCase {
+  id                      String                 @id @default(uuid())
+  ownerTokenHash          String                 @unique
+  applicantId             String
+  name                    String
+  segment                 String
+  status                  String                 @default("DRAFT")
+  version                 Int                    @default(1)
+  supplementRequiredSince Int?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  documents               SampleIntakeDocument[]
+  events                  SampleIntakeEvent[]
+}
+
+model SampleIntakeDocument {
+  id           String           @id @default(uuid())
+  caseId       String
+  templateId   String
+  title        String
+  source       String
+  period       String
+  status       String           @default("PENDING")
+  addedVersion Int
+  intakeCase   SampleIntakeCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, addedVersion])
+}
+
+model SampleIntakeEvent {
+  id         String           @id @default(uuid())
+  caseId     String
+  version    Int
+  actor      String
+  action     String
+  note       String?
+  createdAt  DateTime         @default(now())
+  intakeCase SampleIntakeCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, version])
+}

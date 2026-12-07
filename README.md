@@ -32,6 +32,17 @@ Mở trình duyệt vào:
 - **Kiểm tra kết nối DB + Stellar Testnet RPC:** `http://localhost:3001/v1/health/ready`
 - **Mở giao diện xem Database (Prisma Studio):** `npm run db:studio`
 
+### Hồ sơ và duyệt chứng từ mẫu
+
+Chạy lại `npm run setup` để bổ sung các bảng SQLite và tạo `SAMPLE_REVIEWER_TOKEN` trong tệp `.env` cục bộ. Khởi động lại Web/API, mở mục **Hồ sơ vay mẫu và duyệt chứng từ** rồi thử theo thứ tự:
+
+1. Chọn người nộp giả lập, thêm chứng từ có sẵn và gửi duyệt. Trình duyệt giữ quyền truy cập hồ sơ để tải lại sau.
+2. Ở ô người duyệt, nhập giá trị `SAMPLE_REVIEWER_TOKEN` từ `.env`, chọn hồ sơ đã gửi và chọn **Yêu cầu bổ sung** kèm lý do.
+3. Ở ô người nộp, bấm **Tải lại hồ sơ**, thêm chứng từ mẫu hoặc nộp lại một mẫu cũ, rồi gửi lại.
+4. Ở ô người duyệt, tải lại danh sách và xác minh hoặc đánh dấu hồ sơ không hợp lệ. Hai bên có thể xem lịch sử sau khi tải lại.
+
+Chỉ sử dụng dữ liệu giả lập. Chứng từ có sẵn là bản ghi mẫu, gồm loại, nguồn và kỳ, lưu trong SQLite. Ghi chú cũng chỉ dùng thông tin giả lập. Hồ sơ này không cấp điểm hoặc hạn mức.
+
 ---
 
 ## 2. Bản đồ dự án (Dành cho cả nhóm Fintech và IT)

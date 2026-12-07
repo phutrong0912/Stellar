@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +25,17 @@ if (!fs.existsSync(envPath)) {
   console.log('[Setup] Đã tạo tệp .env từ .env.example');
 } else {
   console.log('[Setup] Đã có sẵn tệp .env, giữ nguyên cấu hình hiện tại.');
+}
+
+const envText = fs.readFileSync(envPath, 'utf8');
+const reviewerTokenLine = /^SAMPLE_REVIEWER_TOKEN=[ \t]*(?:""|'')?[ \t]*(?=\r?$)/m;
+if (reviewerTokenLine.test(envText) || !/^SAMPLE_REVIEWER_TOKEN=/m.test(envText)) {
+  const entry = 'SAMPLE_REVIEWER_TOKEN=' + randomBytes(32).toString('hex');
+  const updatedEnv = reviewerTokenLine.test(envText)
+    ? envText.replace(reviewerTokenLine, entry)
+    : envText + '\n' + entry + '\n';
+  fs.writeFileSync(envPath, updatedEnv);
+  console.log('[Setup] Đã tạo mã người duyệt mẫu trong .env');
 }
 
 const storageDir = path.join(rootDir, 'storage', 'documents');

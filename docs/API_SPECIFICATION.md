@@ -29,3 +29,18 @@ Tiền tố `/v1`. Giao tiếp JSON UTF-8. UUID cho tài nguyên nội bộ, mã
 - Mọi request tạo tài nguyên hoặc gửi giao dịch hỗ trợ `Idempotency-Key` để tránh tạo trùng khi mạng chập chờn hoặc bấm gửi 2 lần.
 - Không chấp nhận bất kỳ cấu hình mạng nào khác ngoài `TESTNET` (trả lỗi cấu hình nếu phát hiện `PUBLIC`).
 - Khi lỗi xác thực, trả JSON thống nhất `{ code, message, requestId, fieldErrors }` với HTTP code rõ ràng (`400`, `401`, `403`, `404`, `409`, `422`, `503`).
+
+## API hồ sơ mẫu cục bộ
+
+Tiền tố `/v1/sample-onboarding`. Các route này dùng danh mục giả lập và riêng với API KYC/chấm điểm thiết kế ở trên. Người nộp gửi mã ngẫu nhiên 32 byte dạng hex làm Bearer token, người duyệt dùng `SAMPLE_REVIEWER_TOKEN` do setup tạo.
+
+| Endpoint | Quyền và tác động |
+| --- | --- |
+| `GET /catalog` | Công khai danh mục người nộp và chứng từ mẫu. |
+| `POST /case`, `GET /case` | Tạo theo `applicantId` và đọc hồ sơ của chính phiên. Tạo lại cùng mẫu và cùng phiên trả về hồ sơ đã có. |
+| `POST /case/documents` | Chủ hồ sơ thêm `templateId` vào bản nháp hoặc hồ sơ cần bổ sung. Gửi `expectedVersion`. Khi bổ sung, nộp lại một mẫu sẽ giữ bản trước ở trạng thái `SUPERSEDED`. |
+| `POST /case/submit` | Chủ hồ sơ gửi bản có chứng từ đi duyệt. Sau yêu cầu bổ sung, phải có chứng từ mới trước khi gửi lại. Gửi `expectedVersion`. |
+| `GET /review/cases`, `GET /review/cases/:id` | Người duyệt đọc hồ sơ đã từng gửi. |
+| `POST /review/cases/:id/decisions` | Người duyệt ghi `REQUEST_INFO`, `VERIFY` hoặc `REJECT` cho hồ sơ đang chờ duyệt. Gửi `expectedVersion`, thêm `note` bắt buộc nếu yêu cầu bổ sung hoặc từ chối. |
+
+Cập nhật phiên bản, chứng từ và lịch sử trong cùng giao dịch. Yêu cầu với phiên bản cũ hoặc sai trạng thái trả HTTP 409.

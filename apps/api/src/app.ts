@@ -5,10 +5,13 @@ import type {
   ReadyResponse,
   StellarConfigResponse,
 } from '@stellar-p2p/shared';
+import type { PrismaClient } from '@prisma/client';
+import { sampleOnboardingRouter } from './sampleOnboarding.js';
 import type { AppConfig } from './config.js';
 
 export interface AppDependencies {
   config: AppConfig;
+  sampleDb?: PrismaClient;
   checkDb: () => Promise<{ ok: boolean; error?: string }>;
   checkRpc: () => Promise<{
     ok: boolean;
@@ -35,7 +38,7 @@ function buildAllowedOrigins(webOrigin: string): string[] {
   return Array.from(origins);
 }
 
-export function createApp({ config, checkDb, checkRpc }: AppDependencies): Express {
+export function createApp({ config, checkDb, checkRpc, sampleDb }: AppDependencies): Express {
   const app = express();
   const allowedOrigins = buildAllowedOrigins(config.webOrigin);
 
@@ -86,6 +89,10 @@ export function createApp({ config, checkDb, checkRpc }: AppDependencies): Expre
     };
     res.status(200).json(body);
   });
+
+  if (sampleDb) {
+    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, config.sampleReviewerToken));
+  }
 
   return app;
 }

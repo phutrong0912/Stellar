@@ -3,3 +3,4 @@
 - P01 khởi tạo cấu hình Prisma với SQLite cục bộ (`apps/api/prisma/schema.prisma`) để nhóm phát triển chạy trực tiếp trên Windows/Linux/macOS mà không cần Docker hay PostgreSQL.
 - Khi cần xem dữ liệu trực quan, chạy `npm run db:studio`.
 - Các migration nghiệp vụ chi tiết bắt đầu từ P02 (`npm run db:push` / `prisma migrate`).
+- `001_sample_intake.sql` bổ sung ba bảng hồ sơ mẫu và giữ nguyên dữ liệu cũ. Setup cục bộ dùng `npm run db:push`; kiểm thử tích hợp tạo SQLite tạm từ SQL này.
