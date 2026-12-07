@@ -3,13 +3,14 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prismaProcessEnv } from './prisma-env.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
 function run(command) {
   console.log(`\n> ${command}`);
-  execSync(command, { cwd: rootDir, stdio: 'inherit' });
+  execSync(command, { cwd: rootDir, env: commandEnv, stdio: 'inherit' });
 }
 
 const majorNode = Number.parseInt(process.versions.node.split('.')[0] ?? '0', 10);
@@ -41,6 +42,11 @@ if (reviewerTokenLine.test(envText) || !/^SAMPLE_REVIEWER_TOKEN=/m.test(envText)
 const storageDir = path.join(rootDir, 'storage', 'documents');
 fs.mkdirSync(storageDir, { recursive: true });
 console.log('[Setup] Đã chuẩn bị thư mục lưu chứng từ cách ly: storage/documents');
+
+const commandEnv = prismaProcessEnv(process.env, rootDir);
+if (commandEnv !== process.env) {
+  console.log('[Setup] Dùng thư mục tạm cục bộ storage/prisma-tmp cho Prisma.');
+}
 
 if (!fs.existsSync(path.join(rootDir, 'node_modules'))) {
   run('npm install');

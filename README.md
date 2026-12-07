@@ -14,6 +14,8 @@ Dự án kết nối người có nhu cầu vay vi mô ngắn hạn (sinh viên,
 1. Cài **Node.js LTS (v20 trở lên)** từ [nodejs.org](https://nodejs.org/) (tải bản `.msi` cho Windows và bấm Next cho đến khi xong).
 2. Cài extension ví **Freighter** trên Chrome/Edge và bật chế độ **Testnet** (dùng để test đăng nhập & ký giao dịch sau này).
 
+Nếu thư mục tạm của Windows không truy cập được, setup tự dùng `storage/prisma-tmp` trong repo. Khi cần tạo SQLite mới trên Windows, setup chuẩn bị tệp trước rồi để Prisma tạo các bảng. Cấu hình SQLite trong `.env` vẫn được dùng cho cả setup và API.
+
 *(Lưu ý: Bạn làm Web/API **không cần cài Docker** và **không cần cài Rust** để chạy dự án hàng ngày, vì Web/API giao tiếp trực tiếp với Stellar Testnet RPC công khai qua `.env`.)*
 
 ### Các bước chạy (gõ trong PowerShell hoặc Terminal của VS Code)

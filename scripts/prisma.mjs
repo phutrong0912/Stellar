@@ -1,7 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prepareWindowsSqliteFile, prismaProcessEnv } from './prisma-env.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -36,17 +38,17 @@ function loadRootEnv() {
   return env;
 }
 
+const require = createRequire(path.join(apiDir, 'package.json'));
+const prismaCli = require.resolve('prisma/build/index.js');
 const args = process.argv.slice(2);
-const prismaBin = path.join(
-  rootDir,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'prisma.cmd' : 'prisma'
-);
-
-execFileSync(prismaBin, args, {
+const env = prismaProcessEnv(loadRootEnv(), rootDir);
+prepareWindowsSqliteFile(args, env.DATABASE_URL, apiDir);
+const result = spawnSync(process.execPath, [prismaCli, ...args], {
   cwd: apiDir,
-  env: loadRootEnv(),
+  env,
   stdio: 'inherit',
-  shell: process.platform === 'win32',
+  windowsHide: true,
 });
+
+if (result.error) throw result.error;
+process.exitCode = result.status ?? 1;

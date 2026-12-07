@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
@@ -13,7 +13,9 @@ import { parseConfig } from '../src/config.js';
 const token = () => randomBytes(32).toString('hex');
 
 test('persists the sample application through review, supplementation and a final decision', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'stellar-sample-intake-'));
+  const storage = fileURLToPath(new URL('../../../storage/', import.meta.url));
+  await mkdir(storage, { recursive: true });
+  const dir = await mkdtemp(join(storage, 'stellar-sample-intake-'));
   const dbPath = join(dir, 'intake.db');
   await writeFile(dbPath, '');
   const dbUrl = 'file:' + dbPath.replaceAll('\\', '/');
