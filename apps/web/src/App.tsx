@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  buildEqualInstallmentSchedule,
-  decimalToSmallestUnit,
   DEFAULT_TEST_POLICY,
   evaluateCreditScore,
   formatSmallestUnit,
@@ -11,6 +9,7 @@ import {
 } from '@stellar-p2p/shared';
 
 import { SampleOnboarding } from './SampleOnboarding.js';
+import { TestLoanQuote } from './TestLoanQuote.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:3001';
 
@@ -49,10 +48,6 @@ export function App() {
   const [config, setConfig] = useState<StellarConfigResponse | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const [principalInput, setPrincipalInput] = useState('50');
-  const [ratePercent, setRatePercent] = useState('12');
-  const [termDays, setTermDays] = useState('90');
-  const [installmentCount, setInstallmentCount] = useState('3');
   const [verifiedCount, setVerifiedCount] = useState(3);
 
   useEffect(() => {
@@ -83,29 +78,6 @@ export function App() {
       active = false;
     };
   }, []);
-
-  const scheduleResult = useMemo(() => {
-    try {
-      const principal = decimalToSmallestUnit(principalInput);
-      const rateBps = Math.round(Number(ratePercent) * 100);
-      const days = Number.parseInt(termDays, 10);
-      const count = Number.parseInt(installmentCount, 10);
-      return {
-        data: buildEqualInstallmentSchedule({
-          principal,
-          rateBps,
-          termDays: days,
-          installmentCount: count,
-        }),
-        error: null,
-      };
-    } catch (err) {
-      return {
-        data: null,
-        error: err instanceof Error ? err.message : 'Tham số chưa hợp lệ',
-      };
-    }
-  }, [principalInput, ratePercent, termDays, installmentCount]);
 
   const scoringDemo = useMemo(() => {
     const subset = SAMPLE_EVIDENCES.slice(0, verifiedCount);
@@ -207,79 +179,7 @@ export function App() {
         </div>
       </section>
 
-      <section className="card" style={{ marginBottom: 24 }}>
-        <h2>3. Mô phỏng Lãi đơn & Lịch trả nợ (Khớp số nguyên Soroban)</h2>
-        <div className="form-grid">
-          <label>
-            Số tiền vay (USDC)
-            <input
-              value={principalInput}
-              onChange={(e) => setPrincipalInput(e.target.value)}
-            />
-          </label>
-          <label>
-            Lãi suất (%/năm)
-            <input
-              value={ratePercent}
-              onChange={(e) => setRatePercent(e.target.value)}
-            />
-          </label>
-          <label>
-            Thời hạn (ngày)
-            <input
-              value={termDays}
-              onChange={(e) => setTermDays(e.target.value)}
-            />
-          </label>
-          <label>
-            Số kỳ trả
-            <input
-              value={installmentCount}
-              onChange={(e) => setInstallmentCount(e.target.value)}
-            />
-          </label>
-        </div>
-
-        {scheduleResult.error ? (
-          <p className="pill pill-err">{scheduleResult.error}</p>
-        ) : (
-          scheduleResult.data && (
-            <>
-              <div className="note">
-                Tổng lãi cố định:{' '}
-                <strong>{formatSmallestUnit(scheduleResult.data.totalInterest)} USDC</strong> ·
-                Tổng phải trả:{' '}
-                <strong>{formatSmallestUnit(scheduleResult.data.totalRepayable)} USDC</strong>{' '}
-                (Đơn vị nhỏ nhất: <span className="mono">{scheduleResult.data.totalRepayable}</span>)
-              </div>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Kỳ</th>
-                    <th>Ngày thứ</th>
-                    <th>Gốc (USDC)</th>
-                    <th>Lãi (USDC)</th>
-                    <th>Tổng kỳ (USDC)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scheduleResult.data.installments.map((item) => (
-                    <tr key={item.ordinal}>
-                      <td>Kỳ {item.ordinal}</td>
-                      <td>Ngày {item.offsetDays}</td>
-                      <td className="mono">{formatSmallestUnit(item.principalDue)}</td>
-                      <td className="mono">{formatSmallestUnit(item.interestDue)}</td>
-                      <td className="mono">
-                        <strong>{formatSmallestUnit(item.totalDue)}</strong>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )
-        )}
-      </section>
+      <TestLoanQuote />
 
       <section className="card">
         <h2>4. Hướng dẫn nhanh cho thành viên mới</h2>

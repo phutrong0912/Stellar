@@ -33,6 +33,12 @@ Triển khai trước phần tiếp nhận và duyệt theo D08 và D10 với d�
 
 Sau khi có yêu cầu bổ sung, người nộp phải thêm ít nhất một chứng từ trước khi gửi lại. Nếu nộp lại một loại chứng từ, hệ thống giữ bản trước để tra lịch sử và đánh dấu đã được thay thế.
 
+## Công thức khoản vay tVND đã xác nhận cho bản thử
+
+Đối chiếu phản hồi Fintech trong “Trả lời các câu hỏi.docx”, mục 3–5 và ca 9.1–9.3. Công thức mới cho mô phỏng Web dùng số thấp hơn giữa bình quân và trung vị thu nhập ròng từ kỳ đã được chọn và xác minh. Mức trả tối đa mỗi tháng là số nhỏ nhất trong 30% thu nhập ròng, 70% dòng tiền còn lại, và 50% thu nhập ròng trừ nợ đang trả, với sàn bằng 0. DTI chia nợ đang trả cho thu nhập ròng trước khi trừ nợ. Hạng A/B/C áp dụng mức tối thiểu 500.000 tVND, trần 10/5/2 triệu, kỳ hạn 1–6/1–3/1–3 tháng và lãi năm 12%/15%/18%. Hạng D không đề xuất vay. Hạng B cần xác minh bổ sung; hạng C cần thẩm định thủ công.
+
+Lịch trả góp dùng dư nợ giảm dần, lãi tháng bằng lãi năm chia 12, phí dịch vụ bằng 0. Ngày đến hạn bám ngày giải ngân, điều chỉnh về cuối tháng khi cần. Gốc và lãi hiển thị theo số nguyên tVND, kỳ cuối tất toán toàn bộ gốc còn lại. Tính toán trên Web dùng dữ liệu và hạng giả lập. Sử dụng 3–6 giá trị tháng đã chọn làm đầu vào, trong khi cách chọn cửa sổ hồ sơ thực tế và áp dụng phê duyệt B/C còn chờ chốt. Hạn mức hiện là giá trị tham chiếu theo đơn vị tVND, dựa trên công thức và kiểm tra từng kỳ. Chưa dùng số 8.234.000 tVND trong ca mẫu làm quy tắc làm tròn chung. Bảng điểm chi tiết còn chờ xác nhận. Mô phỏng này độc lập với hàm lãi đơn dùng cho contract hiện tại.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).

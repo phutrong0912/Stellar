@@ -21,4 +21,6 @@ Kiểm thử lệnh Prisma dùng đường dẫn schema có dấu cách và ký 
 
 Kiểm thử tích hợp hồ sơ mẫu dùng một cơ sở SQLite tạm. Kịch bản đi qua tạo và tải lại hồ sơ, hạn chế quyền, gửi duyệt, yêu cầu bổ sung, thay chứng từ, gửi lại, xác minh và từ chối. Kiểm tra phiên bản cũ bị từ chối, hai lệnh thêm chứng từ đồng thời chỉ ghi một lần, lịch sử đầy đủ và dữ liệu còn khi mở lại SQLite.
 
+Kiểm thử công thức mô phỏng tVND tại `packages/shared/test/testLoanQuote.test.ts`. Đối chiếu ca Fintech vay 3 triệu trong 3 tháng với ba kỳ trả 1.020.066, 1.020.066 và 1.020.067 tVND. Kiểm tra mức trả tối đa của hộ kinh doanh và freelancer, trần và kỳ hạn theo hạng, thiếu dữ liệu, dòng tiền âm, hạn mức dưới mức vay tối thiểu, ngày cuối tháng và số dư kỳ cuối.
+
 Cập nhật bằng chứng kiểm thử vào [TASKS.md](../TASKS.md) và [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) sau mỗi pha.

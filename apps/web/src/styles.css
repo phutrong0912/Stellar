@@ -220,3 +220,32 @@ th {
 .sample-case {
   margin-top: 12px;
 }
+
+.loan-quote {
+  margin-bottom: 24px;
+}
+
+.loan-quote select, .loan-quote button {
+  font: inherit;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.loan-quote button {
+  color: #fff;
+  background: #1e3a8a;
+  cursor: pointer;
+}
+
+.loan-quote-table {
+  overflow-x: auto;
+}
+
+.loan-quote-table th, .loan-quote-table td {
+  white-space: nowrap;
+}
+
+.loan-quote-table th:not(:first-child), .loan-quote-table td {
+  text-align: right;
+}

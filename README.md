@@ -34,6 +34,12 @@ Mở trình duyệt vào:
 - **Kiểm tra kết nối DB + Stellar Testnet RPC:** `http://localhost:3001/v1/health/ready`
 - **Mở giao diện xem Database (Prisma Studio):** `npm run db:studio`
 
+### Mô phỏng khoản vay tVND
+
+Mở mục **Mô phỏng hạn mức và lịch trả góp tVND**. Ca mặc định lấy số liệu đã xác nhận từ Fintech, gồm thu nhập 10 triệu, chi phí 5 triệu, nợ đang trả 1 triệu mỗi tháng và khoản vay mẫu 3 triệu trong 3 tháng. Có thể chọn hạng mẫu và sửa số liệu để thử trần vay, lãi suất, lịch trả và giới hạn theo dòng tiền.
+
+Hạn mức trên màn hình là giá trị tham chiếu làm tròn theo đơn vị tVND trong mô phỏng. Quy tắc làm tròn nghiệp vụ còn chờ Fintech xác nhận. Hạng nhập từ ca mẫu; chức năng này chưa dùng để duyệt khoản vay, ghi lên Stellar hoặc thay đổi hợp đồng Escrow.
+
 ### Hồ sơ và duyệt chứng từ mẫu
 
 Chạy lại `npm run setup` để bổ sung các bảng SQLite và tạo `SAMPLE_REVIEWER_TOKEN` trong tệp `.env` cục bộ. Khởi động lại Web/API, mở mục **Hồ sơ vay mẫu và duyệt chứng từ** rồi thử theo thứ tự:

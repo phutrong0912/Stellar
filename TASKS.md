@@ -25,6 +25,12 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Có hàng chờ người duyệt cục bộ, kết quả xác minh hoặc không hợp lệ, lịch sử thao tác và kiểm tra phiên bản khi cập nhật.
 - Chấm điểm và chính sách hạn mức của hồ sơ vẫn chờ Fintech. KYC thật, tải tệp thật và đăng nhập Freighter thuộc phần triển khai sau.
 
+## Phần mô phỏng khoản vay của P02
+
+- Đã thêm mô phỏng Web và công thức chung cho DTI, hạn mức tham chiếu theo khả năng trả và theo hạng mẫu, lịch trả góp tVND theo dư nợ giảm dần.
+- Kiểm thử đối chiếu ca người hưởng lương, hộ kinh doanh, freelancer, hạng và giới hạn, hồ sơ thiếu thu nhập, ngày cuối tháng và chênh lệch làm tròn kỳ cuối.
+- Chờ Fintech xác nhận bảng quy đổi điểm tự động và làm tròn hạn mức trước khi dùng kết quả cho hồ sơ vay.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.

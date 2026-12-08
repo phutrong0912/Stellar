@@ -3,3 +3,4 @@ export * from './money.js';
 export * from './loanMath.js';
 export * from './scoring.js';
 export * from './sampleOnboarding.js';
+export * from './testLoanQuote.js';
