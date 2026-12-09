@@ -58,3 +58,10 @@ Tiền tố `/v1/sample-onboarding/loan-requests`. Yêu cầu Bearer token của
 | `POST /:id/cancel` | Chủ yêu cầu gửi `expectedVersion`. Hủy bản nháp hoặc yêu cầu còn hạn và xóa giữ chỗ nếu có. |
 
 Hết hạn giữ chỗ khi vẫn trong hạn cấp vốn sẽ mở lại yêu cầu. Hết hạn cấp vốn sẽ chuyển sang `EXPIRED`. Hạn được tính theo thời điểm xử lý của API. Các thao tác ở đây áp dụng cho dữ liệu mô phỏng, chưa tạo giao dịch hoặc khóa tài sản.
+
+### Khóa và hoàn vốn mẫu
+
+- `POST /:id/fund` nhận phiên bản yêu cầu, số tiền phải bằng toàn bộ gốc và xác nhận điều khoản của người giữ chỗ. API giảm số dư mẫu và ghi thời hạn xác nhận 24 giờ trong cùng giao dịch.
+- Khi đến hạn hoặc người vay hủy sau khi vốn được khóa, yêu cầu chuyển sang `REFUND_PENDING`. Hạn cấp vốn 72 giờ không đóng khoản đã khóa. Hồ sơ tiếp tục giữ giới hạn một khoản mở cho tới khi hoàn thành hoàn vốn.
+- `POST /:id/refund` nhận phiên bản yêu cầu và xác thực phiên đã khóa vốn. API hoàn toàn bộ gốc về số dư của định danh đã khóa, ghi thời điểm hoàn và chuyển sang `REFUNDED` trong cùng giao dịch. Xử lý lặp trả về kết quả đã ghi.
+- `GET /` trả thêm số dư mô phỏng và các khoản do phiên hiện tại khóa vốn. Bản ghi khóa/hoàn trong SQLite chỉ phục vụ mô phỏng.

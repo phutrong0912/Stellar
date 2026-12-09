@@ -27,4 +27,6 @@ Bổ sung ca PDF cho cửa sổ 3–6 tháng đã kết thúc, chi phí thận t
 
 Kiểm thử đăng/giữ chỗ bằng SQLite và đồng hồ điều khiển. Kiểm tra yêu cầu chưa xác minh, hồ sơ chưa có tỷ lệ nguồn thu, hạn mức, xác nhận điều khoản, bản nháp không xuất hiện công khai, hai phiên cùng định danh đăng trùng, hai người giữ chỗ đồng thời, gửi lại không kéo dài thời hạn, hết 30 phút mở lại, giữ chỗ sát mốc 72 giờ, hết hạn và hủy giải phóng yêu cầu.
 
+Kiểm thử khóa/hoàn vốn mẫu dùng đồng hồ điều khiển và SQLite. Kiểm tra giới hạn giữ chỗ, sai người hoặc sai số tiền, thiếu số dư, lặp yêu cầu, hạn 24 giờ từ lúc khóa độc lập với hạn 72 giờ, hủy khi đã khóa, duy nhất một lần hoàn về đúng định danh và giới hạn khoản mở được giải phóng sau hoàn.
+
 Cập nhật bằng chứng kiểm thử vào [TASKS.md](../TASKS.md) và [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) sau mỗi pha.

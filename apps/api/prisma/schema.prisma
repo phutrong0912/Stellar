@@ -37,6 +37,7 @@ model SampleIntakeCase {
   events                  SampleIntakeEvent[]
   loanRequests            SampleLoanRequest[] @relation("BorrowerRequests")
   reservations           SampleLoanRequest[] @relation("LenderReservations")
+  funding                 SampleLoanFunding[]
 }
 
 model SampleIntakeDocument {
@@ -86,6 +87,30 @@ model SampleLoanRequest {
   borrower              SampleIntakeCase @relation("BorrowerRequests", fields: [borrowerCaseId], references: [id])
   reservedBy            SampleIntakeCase? @relation("LenderReservations", fields: [reservedByCaseId], references: [id])
 
+  funding               SampleLoanFunding?
+
   @@unique([borrowerCaseId, clientRequestId])
   @@index([status, fundingDeadline])
+}
+
+model SampleFundingWallet {
+  applicantId String @id
+  available   Int
+  funding     SampleLoanFunding[]
+}
+
+model SampleLoanFunding {
+  requestId            String @id
+  lenderCaseId         String
+  lenderApplicantId    String
+  principal            Int
+  fundedAt             DateTime
+  confirmationDeadline DateTime
+  refundedAt           DateTime?
+  request              SampleLoanRequest @relation(fields: [requestId], references: [id])
+  lender               SampleIntakeCase @relation(fields: [lenderCaseId], references: [id])
+  wallet               SampleFundingWallet @relation(fields: [lenderApplicantId], references: [applicantId])
+
+  @@index([lenderCaseId])
+  @@index([confirmationDeadline])
 }

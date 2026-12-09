@@ -10,6 +10,7 @@ const purposeLabels: Record<SampleLoanPurpose, string> = {
 };
 const statusLabels = {
   DRAFT: 'Bản nháp', OPEN_FOR_FUNDING: 'Chờ cấp vốn', RESERVED: 'Đang giữ chỗ',
+  FUNDED: 'Đã khóa vốn mẫu', REFUND_PENDING: 'Chờ hoàn vốn', REFUNDED: 'Đã hoàn vốn mẫu',
   CANCELLED: 'Đã hủy', EXPIRED: 'Đã hết hạn',
 };
 
@@ -19,6 +20,16 @@ function Details({ item }: { item: SampleLoanRequest }) {
       <p><strong>{money.format(item.principal)} tVND</strong> · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
       <p>{purposeLabels[item.purpose]} · {statusLabels[item.status]}</p>
       {item.fundingDeadline && <p>Hạn cấp vốn <time dateTime={item.fundingDeadline}>{date.format(new Date(item.fundingDeadline))}</time></p>}
+      {item.funding && (
+        <p>
+          {item.funding.refundedAt ? 'Đã hoàn ' : 'Đang khóa '}
+          <strong>{money.format(item.funding.principal)} tVND</strong>{' · '}
+          {item.funding.refundedAt ? 'Hoàn lúc ' : 'Hạn xác nhận nhận tiền '}
+          <time dateTime={item.funding.refundedAt ?? item.funding.confirmationDeadline}>
+            {date.format(new Date(item.funding.refundedAt ?? item.funding.confirmationDeadline))}
+          </time>
+        </p>
+      )}
       {item.reservationDeadline && <p>
         {item.isReservedByMe ? 'Bạn giữ chỗ đến' : 'Hạn giữ chỗ'}{' '}
         <time dateTime={item.reservationDeadline}>{date.format(new Date(item.reservationDeadline))}</time>
@@ -85,6 +96,7 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
       <p>Thao tác mô phỏng trên SQLite. Thời hạn hiển thị theo giờ Việt Nam.</p>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
       <button type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
+      {overview && <p>Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
       {overview?.canPublish ? (
         <form onSubmit={(event) => { event.preventDefault(); void createDraft(); }}>
           <label>Số tiền vay mẫu (tVND)<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
@@ -117,10 +129,10 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
               })}>Đăng yêu cầu</button>
             </>
           )}
-          {(item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED') && (
+          {(item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED' || item.status === 'FUNDED') && (
             <button type="button" disabled={busy} onClick={() => void act({
               path: `${route}/${item.id}/cancel`, body: { expectedVersion: item.version },
-            })}>Hủy yêu cầu</button>
+            })}>{item.status === 'FUNDED' ? 'Hủy và yêu cầu hoàn vốn' : 'Hủy yêu cầu'}</button>
           )}
         </article>
       ))}
@@ -130,10 +142,37 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
         <article key={item.id} className="note">
           <p>{item.borrower}</p>
           <Details item={item} />
+          {item.status === 'RESERVED' && item.isReservedByMe && (
+            <>
+              <label className="sample-loan-confirm">
+                <input type="checkbox" checked={confirmed.includes(item.id)} onChange={(event) =>
+                  setConfirmed((ids) => event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
+                }/>
+                Tôi xác nhận điều khoản và đồng ý khóa đủ vốn mẫu
+              </label>
+              <button type="button" disabled={busy || !confirmed.includes(item.id) || overview.availableSampleFunds < item.principal}
+                onClick={() => void act({
+                  path: `${route}/${item.id}/fund`, body: { expectedVersion: item.version, principal: item.principal, confirmTerms: true },
+                })}>Khóa đủ vốn mẫu</button>
+              {overview.availableSampleFunds < item.principal && <p>Số dư mẫu không đủ.</p>}
+            </>
+          )}
           {item.status === 'OPEN_FOR_FUNDING' && !item.belongsToMyIdentity && (
             <button type="button" disabled={busy} onClick={() => void act({
               path: `${route}/${item.id}/reserve`, body: { expectedVersion: item.version },
             })}>Giữ chỗ</button>
+          )}
+        </article>
+      ))}
+      {!!overview?.lending.length && <h4>Khoản đã khóa vốn mẫu</h4>}
+      {overview?.lending.map((item) => (
+        <article key={item.id} className="note">
+          <p>{item.borrower}</p>
+          <Details item={item} />
+          {item.status === 'REFUND_PENDING' && (
+            <button type="button" disabled={busy} onClick={() => void act({
+              path: `${route}/${item.id}/refund`, body: { expectedVersion: item.version },
+            })}>Nhận hoàn vốn mẫu</button>
           )}
         </article>
       ))}

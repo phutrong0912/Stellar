@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   assessTestCredit, quoteTestLoan, sampleSalary, sampleFreelance, sampleLoanPurposes,
   SAMPLE_FUNDING_WINDOW_MS, SAMPLE_RESERVATION_WINDOW_MS,
+  SAMPLE_CONFIRMATION_WINDOW_MS, SAMPLE_WALLET_OPENING_BALANCE,
   type SampleLoanOverview, type SampleLoanRequest, type SampleLoanStatus, type SampleLoanPurpose,
 } from '@stellar-p2p/shared';
 import { endpoint, fail } from './sampleRouteSupport.js';
@@ -16,8 +17,11 @@ const draftInput = z.object({
   termMonths: z.number().int().min(1).max(6),
 }).strict();
 const versionInput = z.object({ expectedVersion: z.number().int().positive() });
-const includeBorrower = { borrower: { select: { name: true, applicantId: true } } };
-type StoredRequest = Prisma.SampleLoanRequestGetPayload<{ include: typeof includeBorrower }>;
+const includeDetails = {
+  borrower: { select: { name: true, applicantId: true } },
+  funding: true,
+} as const;
+type StoredRequest = Prisma.SampleLoanRequestGetPayload<{ include: typeof includeDetails }>;
 type DraftTerms = Pick<z.infer<typeof draftInput>, 'principal' | 'termMonths'>;
 
 function sampleFinances(identity: string) {
@@ -60,6 +64,12 @@ function serialize(record: StoredRequest, actor: Actor): SampleLoanRequest {
     principal: record.principal, termMonths: record.termMonths, annualRateBps: record.annualRateBps,
     fundingDeadline: record.fundingDeadline?.toISOString() ?? null,
     reservationDeadline: record.reservationDeadline?.toISOString() ?? null,
+    funding: record.funding ? {
+      principal: record.funding.principal,
+      fundedAt: record.funding.fundedAt.toISOString(),
+      confirmationDeadline: record.funding.confirmationDeadline.toISOString(),
+      refundedAt: record.funding.refundedAt?.toISOString() ?? null,
+    } : null,
     isMine: record.borrowerCaseId === actor.id,
     belongsToMyIdentity: record.borrower.applicantId === actor.applicantId,
     isReservedByMe: record.reservedByCaseId === actor.id,
@@ -76,6 +86,10 @@ async function refreshDeadlines(tx: Prisma.TransactionClient, now: Date) {
   await tx.sampleLoanRequest.updateMany({
     where: { status: 'RESERVED', fundingDeadline: { gt: now }, reservationDeadline: { lte: now } },
     data: { status: 'OPEN_FOR_FUNDING', ...clearReservation, version: { increment: 1 } },
+  });
+  await tx.sampleLoanRequest.updateMany({
+    where: { status: 'FUNDED', funding: { confirmationDeadline: { lte: now } } },
+    data: { status: 'REFUND_PENDING', version: { increment: 1 } },
   });
 }
 
@@ -99,7 +113,7 @@ export function sampleLoanRequestsRouter(
 
   async function owned(tx: Prisma.TransactionClient, id: string, actor: Actor) {
     const record = await tx.sampleLoanRequest.findFirst({
-      where: { id, borrowerCaseId: actor.id }, include: includeBorrower,
+      where: { id, borrowerCaseId: actor.id }, include: includeDetails,
     });
     return record ?? fail(404, 'Không tìm thấy yêu cầu vay của phiên này.');
   }
@@ -108,18 +122,25 @@ export function sampleLoanRequestsRouter(
     const actor = await verifiedActor(req);
     const data = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
-      const [mine, marketplace] = await Promise.all([
+      const [mine, marketplace, lending, wallet] = await Promise.all([
         tx.sampleLoanRequest.findMany({
-          where: { borrowerCaseId: actor.id }, include: includeBorrower, orderBy: { createdAt: 'desc' },
+          where: { borrowerCaseId: actor.id }, include: includeDetails, orderBy: { createdAt: 'desc' },
         }),
         tx.sampleLoanRequest.findMany({
           where: { status: { in: ['OPEN_FOR_FUNDING', 'RESERVED'] } },
-          include: includeBorrower, orderBy: { publishedAt: 'desc' },
+          include: includeDetails, orderBy: { publishedAt: 'desc' },
         }),
+        tx.sampleLoanRequest.findMany({
+          where: { funding: { lenderCaseId: actor.id } }, include: includeDetails,
+          orderBy: { publishedAt: 'desc' },
+        }),
+        tx.sampleFundingWallet.findUnique({ where: { applicantId: actor.applicantId } }),
       ]);
       return {
         mine: mine.map((record) => serialize(record, actor)),
         marketplace: marketplace.map((record) => serialize(record, actor)),
+        lending: lending.map((record) => serialize(record, actor)),
+        availableSampleFunds: wallet?.available ?? SAMPLE_WALLET_OPENING_BALANCE,
         canPublish: certificateIsValid(actor, clock()),
       } satisfies SampleLoanOverview;
     });
@@ -134,9 +155,9 @@ export function sampleLoanRequestsRouter(
     const record = await db.sampleLoanRequest.upsert({
       where,
       create: { ...draft, borrowerCaseId: actor.id, annualRateBps },
-      update: {}, include: includeBorrower,
+      update: {}, include: includeDetails,
     }).catch((error: unknown) => {
-      if (uniqueConflict(error)) return db.sampleLoanRequest.findUniqueOrThrow({ where, include: includeBorrower });
+      if (uniqueConflict(error)) return db.sampleLoanRequest.findUniqueOrThrow({ where, include: includeDetails });
       throw error;
     });
     if (record.principal !== draft.principal || record.termMonths !== draft.termMonths || record.purpose !== draft.purpose) {
@@ -152,7 +173,7 @@ export function sampleLoanRequestsRouter(
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const current = await owned(tx, id, actor);
-      if (current.status === 'OPEN_FOR_FUNDING' || current.status === 'RESERVED') return current;
+      if (current.publishedAt && current.status !== 'CANCELLED' && current.status !== 'EXPIRED') return current;
       if (current.status !== 'DRAFT' || current.version !== expectedVersion) fail(409, 'Bản nháp không còn ở trạng thái có thể đăng.');
       const now = clock();
       const annualRateBps = validateTerms(actor, current, now);
@@ -163,7 +184,7 @@ export function sampleLoanRequestsRouter(
           activeBorrowerKey: actor.applicantId, status: 'OPEN_FOR_FUNDING', publishedAt: now,
           fundingDeadline: new Date(now.getTime() + SAMPLE_FUNDING_WINDOW_MS), version: { increment: 1 },
         },
-        include: includeBorrower,
+        include: includeDetails,
       });
     }).catch((error: unknown) => {
       if (uniqueConflict(error)) fail(409, 'Định danh mẫu này đang có một yêu cầu vay đã đăng.');
@@ -178,7 +199,7 @@ export function sampleLoanRequestsRouter(
     const { expectedVersion } = versionInput.strict().parse(req.body);
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
-      const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeBorrower });
+      const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
       if (!current || current.status === 'DRAFT') return fail(404, 'Không tìm thấy yêu cầu đã đăng.');
       if (current.borrower.applicantId === actor.applicantId) fail(403, 'Không thể giữ chỗ yêu cầu của cùng định danh.');
       if (current.status === 'RESERVED' && current.reservedByCaseId === actor.id &&
@@ -196,7 +217,104 @@ export function sampleLoanRequestsRouter(
           reservationDeadline: new Date(Math.min(now.getTime() + SAMPLE_RESERVATION_WINDOW_MS, cutoff)),
           version: { increment: 1 },
         },
-        include: includeBorrower,
+        include: includeDetails,
+      });
+    });
+    res.json(serialize(record, actor));
+  }));
+
+
+  router.post('/:id/fund', endpoint(async (req, res) => {
+    const actor = await verifiedActor(req);
+    const id = requestId(req);
+    const { expectedVersion, principal } = versionInput.extend({
+      principal: z.number().int().positive().max(10_000_000),
+      confirmTerms: z.literal(true),
+    }).strict().parse(req.body);
+    const record = await db.$transaction(async (tx) => {
+      await refreshDeadlines(tx, clock());
+      const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
+      if (!current || current.status === 'DRAFT') return fail(404, 'Không tìm thấy yêu cầu đã đăng.');
+      if (current.funding) {
+        if (current.funding.lenderCaseId !== actor.id) fail(403, 'Yêu cầu đã có người khóa vốn.');
+        if (current.principal !== principal) fail(409, 'Số tiền phải đúng bằng toàn bộ khoản vay.');
+        return current;
+      }
+      if (current.status !== 'RESERVED' || current.version !== expectedVersion) {
+        fail(409, 'Yêu cầu hoặc lượt giữ chỗ đã thay đổi. Hãy tải lại.');
+      }
+      if (current.reservedByCaseId !== actor.id || current.borrower.applicantId === actor.applicantId) {
+        fail(403, 'Chỉ phiên người cho vay đang giữ chỗ mới được khóa vốn.');
+      }
+      if (principal !== current.principal) fail(409, 'Số tiền phải đúng bằng toàn bộ khoản vay.');
+
+      const now = clock();
+      if ((current.reservationDeadline?.getTime() ?? 0) <= now.getTime() ||
+          (current.fundingDeadline?.getTime() ?? 0) <= now.getTime()) {
+        fail(409, 'Đã hết thời hạn khóa vốn.');
+      }
+      await tx.sampleFundingWallet.upsert({
+        where: { applicantId: actor.applicantId }, update: {},
+        create: { applicantId: actor.applicantId, available: SAMPLE_WALLET_OPENING_BALANCE },
+      });
+      const debit = await tx.sampleFundingWallet.updateMany({
+        where: { applicantId: actor.applicantId, available: { gte: principal } },
+        data: { available: { decrement: principal } },
+      });
+      if (debit.count !== 1) fail(409, 'Số dư mẫu không đủ để khóa toàn bộ vốn.');
+
+      return tx.sampleLoanRequest.update({
+        where: {
+          id, status: 'RESERVED', version: expectedVersion,
+          reservationDeadline: { gt: now }, fundingDeadline: { gt: now },
+        },
+        data: {
+          status: 'FUNDED', ...clearReservation, version: { increment: 1 },
+          funding: { create: {
+            principal, fundedAt: now,
+            confirmationDeadline: new Date(now.getTime() + SAMPLE_CONFIRMATION_WINDOW_MS),
+            lender: { connect: { id: actor.id } },
+            wallet: { connect: { applicantId: actor.applicantId } },
+          } },
+        },
+        include: includeDetails,
+      });
+    });
+    res.json(serialize(record, actor));
+  }));
+
+  router.post('/:id/refund', endpoint(async (req, res) => {
+    const actor = await verifiedActor(req);
+    const id = requestId(req);
+    const { expectedVersion } = versionInput.strict().parse(req.body);
+    const record = await db.$transaction(async (tx) => {
+      await refreshDeadlines(tx, clock());
+      const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
+      if (!current?.funding) return fail(404, 'Không tìm thấy khoản vốn đã khóa.');
+      const funding = current.funding;
+      if (funding.lenderCaseId !== actor.id) fail(403, 'Chỉ phiên đã khóa vốn mới được nhận hoàn vốn mẫu.');
+      if (current.status === 'REFUNDED') return current;
+
+      // A direct refund submitted at expiry may still carry the last FUNDED version.
+      const expiredInThisCall = current.status === 'REFUND_PENDING' && current.version === expectedVersion + 1 &&
+        funding.confirmationDeadline.getTime() <= clock().getTime();
+      if (current.status !== 'REFUND_PENDING' || (current.version !== expectedVersion && !expiredInThisCall)) {
+        fail(409, 'Khoản vốn chưa đến lúc hoàn hoặc đã thay đổi. Hãy tải lại.');
+      }
+      const refunded = await tx.sampleLoanFunding.updateMany({
+        where: { requestId: id, refundedAt: null }, data: { refundedAt: clock() },
+      });
+      if (refunded.count !== 1) fail(409, 'Khoản vốn đã được hoàn.');
+      const credit = await tx.sampleFundingWallet.updateMany({
+        where: { applicantId: funding.lenderApplicantId, available: { lte: SAMPLE_WALLET_OPENING_BALANCE - funding.principal } },
+        data: { available: { increment: funding.principal } },
+      });
+      if (credit.count !== 1) fail(409, 'Số dư mẫu không nhất quán. Hãy kiểm tra trước khi hoàn.');
+
+      return tx.sampleLoanRequest.update({
+        where: { id, version: current.version, status: 'REFUND_PENDING' },
+        data: { status: 'REFUNDED', activeBorrowerKey: null, version: { increment: 1 } },
+        include: includeDetails,
       });
     });
     res.json(serialize(record, actor));
@@ -209,12 +327,14 @@ export function sampleLoanRequestsRouter(
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const current = await owned(tx, id, actor);
-      if (current.status === 'CANCELLED') return current;
+      if (current.status === 'CANCELLED' || current.status === 'REFUND_PENDING' || current.status === 'REFUNDED') return current;
       if (current.status === 'EXPIRED' || current.version !== expectedVersion) fail(409, 'Yêu cầu đã thay đổi. Hãy tải lại.');
       return tx.sampleLoanRequest.update({
         where: { id, version: expectedVersion },
-        data: { status: 'CANCELLED', activeBorrowerKey: null, ...clearReservation, version: { increment: 1 } },
-        include: includeBorrower,
+        data: current.status === 'FUNDED'
+          ? { status: 'REFUND_PENDING', version: { increment: 1 } }
+          : { status: 'CANCELLED', activeBorrowerKey: null, ...clearReservation, version: { increment: 1 } },
+        include: includeDetails,
       });
     });
     res.json(serialize(record, actor));

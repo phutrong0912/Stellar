@@ -44,7 +44,7 @@ Hạn mức và số tiền vay trên màn hình được làm tròn xuống hà
 
 Từ hai hồ sơ đã xác minh với định danh mẫu khác nhau, mở mục **Đăng yêu cầu vay mẫu**. Dùng An hoặc Bình, lưu bản nháp, kiểm tra điều khoản, đánh dấu đồng ý và đăng. Từ hồ sơ còn lại, tải danh sách rồi bấm **Giữ chỗ**. Mỗi định danh chỉ có một yêu cầu đã đăng. Hạn cấp vốn là 72 giờ, thời hạn giữ chỗ là tối đa 30 phút và không vượt hạn cấp vốn. Khi giữ chỗ hết hạn, khoản vay có thể quay lại danh sách chờ cấp vốn.
 
-Đây là luồng giả lập có lưu trạng thái SQLite. An và Bình dùng kết quả xác minh nguồn thu 100% được cung cấp trong ca Fintech. Hồ sơ chưa có tỷ lệ đó không thể đăng. Xác nhận bằng phiên mẫu thay cho ký ví trong luồng này. Giữ chỗ chưa khóa vốn hay chuyển tài sản.
+Đây là luồng giả lập có lưu trạng thái SQLite. An và Bình dùng kết quả xác minh nguồn thu 100% được cung cấp trong ca Fintech. Hồ sơ chưa có tỷ lệ đó không thể đăng. Xác nhận bằng phiên mẫu thay cho ký ví trong luồng này. Sau khi giữ chỗ, người cho vay có thể xác nhận điều khoản và bấm **Khóa đủ vốn mẫu**. Mỗi định danh có số dư mô phỏng ban đầu 10 triệu tVND. Người vay có thể hủy để yêu cầu hoàn vốn. Hết 24 giờ kể từ lúc khóa, tải lại để thấy yêu cầu chờ hoàn. Người đã khóa vốn bấm **Nhận hoàn vốn mẫu** để nhận lại toàn bộ số tiền. Bước này chỉ dùng SQLite, chưa giải ngân hoặc chuyển tài sản trên Stellar.
 
 ### Hồ sơ và duyệt chứng từ mẫu
 

@@ -10,7 +10,7 @@ import { PrismaClient } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { parseConfig } from '../src/config.js';
 
-test('publishes one request per identity and enforces reservation ownership, expiry and retries', async (t) => {
+test('enforces request, reservation, full funding and refund rules by identity', async (t) => {
   const storage = fileURLToPath(new URL('../../../storage/', import.meta.url));
   await mkdir(storage, { recursive: true });
   const dir = await mkdtemp(join(storage, 'stellar-loan-requests-'));
@@ -18,7 +18,7 @@ test('publishes one request per identity and enforces reservation ownership, exp
   await writeFile(file, '');
   const db = new PrismaClient({ datasourceUrl: 'file:' + file.replaceAll('\\', '/') });
   t.after(async () => { await db.$disconnect(); await rm(dir, { recursive: true, force: true }); });
-  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql']) {
+  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql']) {
     const sql = await readFile(new URL('../../../database/migrations/' + name, import.meta.url), 'utf8');
     for (const statement of sql.split(';').map((item) => item.trim()).filter(Boolean)) {
       await db.$executeRawUnsafe(statement);
@@ -113,6 +113,68 @@ test('publishes one request per identity and enforces reservation ownership, exp
   const cancelled = await call(duplicatePath + '/cancel', sameIdentity, { expectedVersion: newPost.body.version });
   assert.equal(cancelled.body.status, 'CANCELLED');
   assert.deepEqual((await call('', lenderTwo)).body.marketplace, []);
+
+  // Fund close to the end of the funding window. The confirmation window starts at the actual lock.
+  const fundedDraft = await call('', borrower, { ...terms, clientRequestId: randomUUID() });
+  const fundedPath = '/' + fundedDraft.body.id;
+  const fundedPost = await call(fundedPath + '/publish', borrower, { expectedVersion: 1, confirmTerms: true });
+  const lastFundingTime = Date.parse(fundedPost.body.fundingDeadline);
+  now = lastFundingTime - 10 * minute;
+  const hold = await call(fundedPath + '/reserve', lenderOne, { expectedVersion: 2 });
+  assert.equal(hold.body.reservationDeadline, new Date(lastFundingTime).toISOString());
+  const fundingInput = { expectedVersion: hold.body.version, principal: terms.principal, confirmTerms: true };
+
+  assert.equal((await call(fundedPath + '/fund', lenderOne, { ...fundingInput, confirmTerms: false })).status, 400);
+  assert.equal((await call(fundedPath + '/fund', lenderTwo, fundingInput)).status, 403);
+  assert.equal((await call(fundedPath + '/fund', lenderOne, { ...fundingInput, principal: 2_999_999 })).status, 409);
+  assert.equal((await call('', lenderOne)).body.availableSampleFunds, 10_000_000);
+  now = lastFundingTime - minute;
+  const fundedAt = now;
+  const fundingResponses = await Promise.all([1, 2].map(() => call(fundedPath + '/fund', lenderOne, fundingInput)));
+  assert.deepEqual(fundingResponses.map(({ status }) => status), [200, 200]);
+  const funded = fundingResponses[0]!;
+  assert.equal(funded.body.status, 'FUNDED');
+  assert.equal(funded.body.funding.fundedAt, new Date(fundedAt).toISOString());
+  const confirmationEnd = fundedAt + 24 * 60 * minute;
+  assert.equal(funded.body.funding.confirmationDeadline, new Date(confirmationEnd).toISOString());
+  assert.equal((await call('', lenderOne)).body.availableSampleFunds, 7_000_000);
+  assert.equal(await db.sampleLoanFunding.count(), 1);
+  assert.equal((await call(fundedPath + '/refund', lenderTwo, { expectedVersion: funded.body.version })).status, 403);
+  assert.equal((await call(fundedPath + '/refund', lenderOne, { expectedVersion: funded.body.version })).status, 409);
+
+  now = lastFundingTime;
+  assert.equal((await call('', lenderOne)).body.lending[0].status, 'FUNDED');
+  now = confirmationEnd - 1;
+  assert.equal((await call('', lenderOne)).body.lending[0].status, 'FUNDED');
+  now = confirmationEnd;
+  const dueRefund = (await call('', lenderOne)).body.lending[0];
+  assert.equal(dueRefund.status, 'REFUND_PENDING');
+  const stillBlocked = await call('', sameIdentity, { ...terms, clientRequestId: randomUUID() });
+  const secondPath = '/' + stillBlocked.body.id;
+  assert.equal((await call(secondPath + '/publish', sameIdentity, { expectedVersion: 1, confirmTerms: true })).status, 409);
+  const refunds = await Promise.all([1, 2].map(() =>
+    call(fundedPath + '/refund', lenderOne, { expectedVersion: dueRefund.version }),
+  ));
+  assert.deepEqual(refunds.map(({ status }) => status), [200, 200]);
+  assert.deepEqual(refunds.map(({ body }) => body.status), ['REFUNDED', 'REFUNDED']);
+  assert.equal((await call('', lenderOne)).body.availableSampleFunds, 10_000_000);
+  assert.equal((await call('', lenderTwo)).body.availableSampleFunds, 10_000_000);
+
+  const secondPost = await call(secondPath + '/publish', sameIdentity, { expectedVersion: 1, confirmTerms: true });
+  assert.equal(secondPost.body.status, 'OPEN_FOR_FUNDING');
+  const secondHold = await call(secondPath + '/reserve', lenderOne, { expectedVersion: 2 });
+  await db.sampleFundingWallet.update({ where: { applicantId: 'independent-worker' }, data: { available: 2_000_000 } });
+  assert.equal((await call(secondPath + '/fund', lenderOne, { ...fundingInput, expectedVersion: secondHold.body.version })).status, 409);
+  assert.equal(await db.sampleLoanFunding.count(), 1);
+  assert.equal((await call('', lenderOne)).body.availableSampleFunds, 2_000_000);
+  await db.sampleFundingWallet.update({ where: { applicantId: 'independent-worker' }, data: { available: 10_000_000 } });
+  const secondFund = await call(secondPath + '/fund', lenderOne, { ...fundingInput, expectedVersion: secondHold.body.version });
+  const cancelFunded = await call(secondPath + '/cancel', sameIdentity, { expectedVersion: secondFund.body.version });
+  assert.equal(cancelFunded.body.status, 'REFUND_PENDING');
+  const cancelRefund = await call(secondPath + '/refund', lenderOne, { expectedVersion: cancelFunded.body.version });
+  assert.equal(cancelRefund.body.status, 'REFUNDED');
+  assert.equal((await call('', lenderOne)).body.availableSampleFunds, 10_000_000);
+
   now = start + 30 * 24 * 60 * minute;
   assert.equal((await call('', borrower)).body.canPublish, false);
   assert.equal((await call('', borrower, { ...terms, clientRequestId: randomUUID() })).status, 409);

@@ -51,6 +51,12 @@ Theo mục 3–5 của PDF phản hồi Fintech, khóa một yêu cầu khi đă
 
 Luồng hiện dùng `applicantId` của hồ sơ giả lập như định danh KYC và phiên mẫu để xác nhận điều khoản. An và Bình lấy hạng từ các ca PDF có tỷ lệ xác minh 100%; Chi chưa có tỷ lệ tương ứng để đăng. Chứng nhận giả lập tính từ lúc hồ sơ mẫu được xác minh và hiệu lực 30 ngày. Dữ liệu nợ định kỳ của hai ca đã biết có cùng mức trong các kỳ mô phỏng. Không chuyển các giả định này sang hồ sơ thật hoặc thao tác Stellar.
 
+### Khóa và hoàn vốn mô phỏng
+
+Theo mục 5 của PDF phản hồi Fintech, chỉ người đang giữ chỗ được xác nhận điều khoản và khóa toàn bộ vốn trước hạn. Sau khi khóa, thời hạn xác nhận là 24 giờ tính từ thời điểm khóa, kể cả khi mốc đó vượt 72 giờ chờ vốn. Người vay hủy hoặc hết 24 giờ sẽ chuyển khoản sang `REFUND_PENDING`. Khi hoàn vốn mô phỏng thành công, khoản chuyển sang `REFUNDED`, toàn bộ gốc được trả về bên đã khóa và giải phóng giới hạn một khoản đang mở.
+
+Mỗi định danh có số dư mẫu ban đầu 10.000.000 tVND. Phiên đã khóa vốn chủ động kích hoạt hoàn trên màn hình mẫu. Số dư, giao dịch khóa/hoàn và trạng thái được cập nhật trong cùng giao dịch SQLite. Ký bằng ví và giải ngân thuộc bước nối Stellar. Kiểm tra lại hạn mức trước giải ngân vẫn chờ Fintech xác nhận.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).

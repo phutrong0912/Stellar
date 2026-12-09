@@ -36,7 +36,7 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 
 - Lưu bản nháp, xác nhận điều khoản, đăng và hủy yêu cầu bằng phiên mẫu. API kiểm tra hạng, hạn mức và giới hạn một yêu cầu đã đăng theo định danh mẫu.
 - Có danh sách xem và giữ chỗ với thời hạn 72 giờ/30 phút. Kiểm thử cạnh tranh giữ chỗ, hết hạn, gửi lại và chống tự giữ chỗ theo định danh.
-- Phạm vi hiện tại gồm trạng thái SQLite đến `RESERVED`. Ký ví, khóa vốn và đối soát thuộc luồng sau.
+- Đã thêm khóa đủ vốn và hoàn vốn mô phỏng trên SQLite. Chỉ phiên đang giữ chỗ được khóa vốn. Nếu người vay hủy hoặc hết 24 giờ, khoản vay chờ hoàn toàn bộ về số dư mô phỏng của người cấp vốn. Giải ngân, ký ví, chuyển tài sản và đối soát thuộc luồng sau.
 
 ## Bằng chứng P01
 
