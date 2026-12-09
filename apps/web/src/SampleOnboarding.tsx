@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { message, request, RequestError } from './sampleApi.js';
-import { SampleLoanRequests } from './SampleLoanRequests.js';
 import type {
   SampleApplicantId,
   SampleCase,
@@ -17,6 +16,16 @@ const labels = {
   CREATED: 'Tạo hồ sơ', DOCUMENT_ADDED: 'Thêm chứng từ', REQUEST_INFO: 'Yêu cầu bổ sung',
   VERIFY: 'Xác minh hồ sơ', REJECT: 'Đánh dấu không hợp lệ',
 };
+
+const borrowerHints = {
+  DRAFT: 'Thêm ít nhất một chứng từ mẫu rồi gửi hồ sơ để duyệt.',
+  SUBMITTED: 'Sau khi người duyệt lưu kết quả, chọn Tải lại hồ sơ để xem kết quả.',
+  NEEDS_INFO: 'Thêm chứng từ theo yêu cầu rồi gửi lại hồ sơ.',
+  VERIFIED: 'Bạn có thể mở phần Yêu cầu vay và cấp vốn để tiếp tục.',
+  REJECTED: 'Mở lịch sử xử lý để xem kết quả duyệt.',
+};
+
+type LoanSessionProps = { onVerifiedSession: (token: string | null) => void };
 
 function browserToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -62,7 +71,7 @@ function CaseDetails({ record }: { record: SampleCase }) {
   );
 }
 
-function Borrower({ apiBase, catalog }: { apiBase: string; catalog: SampleCatalog }) {
+function Borrower({ apiBase, catalog, onVerifiedSession }: { apiBase: string; catalog: SampleCatalog } & LoanSessionProps) {
   const storageKey = `stellar.sample-intake.${apiBase}`;
   const [token, setToken] = useState(() => localStorage.getItem(storageKey) ?? '');
   const [record, setRecord] = useState<SampleCase | null>(null);
@@ -87,6 +96,11 @@ function Borrower({ apiBase, catalog }: { apiBase: string; catalog: SampleCatalo
       });
     return () => controller.abort();
   }, [apiBase, token]);
+
+  const verifiedToken = record?.status === 'VERIFIED' ? token : null;
+  useEffect(() => {
+    onVerifiedSession(verifiedToken);
+  }, [verifiedToken, onVerifiedSession]);
 
   async function create() {
     setBusy(true);
@@ -132,9 +146,9 @@ function Borrower({ apiBase, catalog }: { apiBase: string; catalog: SampleCatalo
       {record ? (
         <>
           <CaseDetails record={record} />
-          {record.status === 'VERIFIED' && <SampleLoanRequests apiBase={apiBase} token={token} />}
+          <p className="next-action" role="status">{borrowerHints[record.status]}</p>
           <div className="sample-case">
-            <button type="button" disabled={busy} onClick={() => void update('/case')}>Tải lại hồ sơ</button>
+            {record.status === 'VERIFIED' && <a className="action-link" href="#yeu-cau-vay">Mở yêu cầu vay và cấp vốn</a>}
             {editable && selectedTemplate && (
               <form onSubmit={(event) => {
                 event.preventDefault();
@@ -157,6 +171,7 @@ function Borrower({ apiBase, catalog }: { apiBase: string; catalog: SampleCatalo
                 {record.status === 'NEEDS_INFO' ? 'Gửi lại hồ sơ' : 'Gửi hồ sơ để duyệt'}
               </button>
             )}
+            <button className="secondary" type="button" disabled={busy} onClick={() => void update('/case')}>Tải lại hồ sơ</button>
           </div>
         </>
       ) : (
@@ -269,7 +284,7 @@ function Reviewer({ apiBase }: { apiBase: string }) {
   );
 }
 
-export function SampleOnboarding({ apiBase }: { apiBase: string }) {
+export function SampleOnboarding({ apiBase, onVerifiedSession }: { apiBase: string } & LoanSessionProps) {
   const [catalog, setCatalog] = useState<SampleCatalog | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -282,9 +297,9 @@ export function SampleOnboarding({ apiBase }: { apiBase: string }) {
   }, [apiBase, attempt]);
 
   return (
-    <section className="card sample-intake" aria-labelledby="sample-title">
-      <h2 id="sample-title">Hồ sơ vay mẫu và duyệt chứng từ</h2>
-      <p>Chọn dữ liệu giả lập có sẵn. Kết quả xác minh chỉ áp dụng cho hồ sơ mẫu.</p>
+    <section className="card sample-intake" id="ho-so" tabIndex={-1} aria-labelledby="sample-title">
+      <h2 id="sample-title">Hồ sơ và chứng từ</h2>
+      <p>Tạo hồ sơ từ dữ liệu có sẵn, thêm chứng từ rồi gửi để xác minh.</p>
       {error && (
         <p role="alert" className="pill pill-err">{error}{' '}
           <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1); }}>Thử lại</button>
@@ -294,8 +309,8 @@ export function SampleOnboarding({ apiBase }: { apiBase: string }) {
       {catalog && (
         <div className="grid">
           <section className="card">
-            <h3>Người nộp hồ sơ</h3>
-            <Borrower apiBase={apiBase} catalog={catalog} />
+            <h3>Người vay</h3>
+            <Borrower apiBase={apiBase} catalog={catalog} onVerifiedSession={onVerifiedSession} />
           </section>
           <section className="card">
             <h3>Người duyệt hồ sơ</h3>

@@ -16,10 +16,10 @@ export function TestCreditScore() {
   const result = assessTestCredit(testCreditSamples[sampleIndex]!.evidence);
   const breakdown = result.components;
   return (
-    <section className="card sample-credit-score" aria-labelledby="sample-credit-title">
-      <h2 id="sample-credit-title">2. Chấm điểm tín nhiệm theo ca mẫu</h2>
-      <p>Các ca dùng dữ liệu giả lập theo PDF. Tỷ lệ xác minh nguồn thu chỉ lấy từ giá trị Fintech đã ghi trong ca mẫu.</p>
-      <label>Ca chấm điểm
+    <section className="card sample-credit-score" id="cham-diem" tabIndex={-1} aria-labelledby="sample-credit-title">
+      <h2 id="sample-credit-title">Điểm tín nhiệm</h2>
+      <p>Chọn một tình huống để xem điểm và từng tiêu chí. Kết quả dùng dữ liệu có sẵn của tình huống.</p>
+      <label>Tình huống mẫu
         <select value={sampleIndex} onChange={(event) => setSampleIndex(Number(event.target.value))}>
           {testCreditSamples.map((sample, index) => <option key={sample.title} value={index}>{sample.title}</option>)}
         </select>

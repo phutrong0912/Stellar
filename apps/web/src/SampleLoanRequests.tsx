@@ -18,16 +18,18 @@ function Details({ item }: { item: SampleLoanRequest }) {
   return (
     <>
       <p><strong>{money.format(item.principal)} tVND</strong> · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
-      <p>{purposeLabels[item.purpose]} · {statusLabels[item.status]}</p>
+      <p>{purposeLabels[item.purpose]} <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' ? 'pill pill-ok' : 'pill pill-neutral'}>{statusLabels[item.status]}</span></p>
       {item.fundingDeadline && <p>Hạn cấp vốn <time dateTime={item.fundingDeadline}>{date.format(new Date(item.fundingDeadline))}</time></p>}
       {item.funding && (
         <p>
-          {item.funding.refundedAt ? 'Đã hoàn ' : 'Đang khóa '}
-          <strong>{money.format(item.funding.principal)} tVND</strong>{' · '}
-          {item.funding.refundedAt ? 'Hoàn lúc ' : 'Hạn xác nhận nhận tiền '}
-          <time dateTime={item.funding.refundedAt ?? item.funding.confirmationDeadline}>
-            {date.format(new Date(item.funding.refundedAt ?? item.funding.confirmationDeadline))}
-          </time>
+          {item.funding.refundedAt ? 'Đã hoàn ' : item.status === 'REFUND_PENDING' ? 'Chờ hoàn ' : 'Đang khóa '}
+          <strong>{money.format(item.funding.principal)} tVND</strong>
+          {item.status !== 'REFUND_PENDING' && <>
+            {item.funding.refundedAt ? ' · Hoàn lúc ' : ' · Hạn xác nhận nhận tiền '}
+            <time dateTime={item.funding.refundedAt ?? item.funding.confirmationDeadline}>
+              {date.format(new Date(item.funding.refundedAt ?? item.funding.confirmationDeadline))}
+            </time>
+          </>}
         </p>
       )}
       {item.reservationDeadline && <p>
@@ -92,13 +94,16 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
 
   return (
     <section className="sample-loans" aria-label="Yêu cầu vay mẫu">
-      <h4>Đăng yêu cầu vay mẫu</h4>
-      <p>Thao tác mô phỏng trên SQLite. Thời hạn hiển thị theo giờ Việt Nam.</p>
+      <p>Để thử cấp vốn cho một hồ sơ khác, mở một cửa sổ ẩn danh hoặc hồ sơ trình duyệt khác và dùng người vay mẫu khác. Các thời hạn hiển thị theo giờ Việt Nam.</p>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
-      <button type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
-      {overview && <p>Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
+      <div className="loan-toolbar">
+        {overview && <p role="status">Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
+        <button className="secondary" type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
+      </div>
+      {!overview && !error && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
+      {overview && <h3>Người vay · Yêu cầu của bạn</h3>}
       {overview?.canPublish ? (
-        <form onSubmit={(event) => { event.preventDefault(); void createDraft(); }}>
+        <form className="loan-draft-form" onSubmit={(event) => { event.preventDefault(); void createDraft(); }}>
           <label>Số tiền vay mẫu (tVND)<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <label>Kỳ hạn vay mẫu
             <select value={term} onChange={(e) => setTerm(e.target.value)}>
@@ -130,18 +135,19 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
             </>
           )}
           {(item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED' || item.status === 'FUNDED') && (
-            <button type="button" disabled={busy} onClick={() => void act({
+            <button className="secondary" type="button" disabled={busy} onClick={() => void act({
               path: `${route}/${item.id}/cancel`, body: { expectedVersion: item.version },
             })}>{item.status === 'FUNDED' ? 'Hủy và yêu cầu hoàn vốn' : 'Hủy yêu cầu'}</button>
           )}
         </article>
       ))}
-      {overview && <h4>Yêu cầu đã đăng</h4>}
+      {overview && <h3>Người cấp vốn · Yêu cầu đã đăng</h3>}
       {overview?.marketplace.length === 0 && <p>Chưa có yêu cầu nào.</p>}
       {overview?.marketplace.map((item) => (
         <article key={item.id} className="note">
           <p>{item.borrower}</p>
           <Details item={item} />
+          {item.belongsToMyIdentity && <p>Đây là yêu cầu của bạn.</p>}
           {item.status === 'RESERVED' && item.isReservedByMe && (
             <>
               <label className="sample-loan-confirm">
@@ -164,7 +170,7 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
           )}
         </article>
       ))}
-      {!!overview?.lending.length && <h4>Khoản đã khóa vốn mẫu</h4>}
+      {!!overview?.lending.length && <h3>Khoản bạn đã cấp vốn mẫu</h3>}
       {overview?.lending.map((item) => (
         <article key={item.id} className="note">
           <p>{item.borrower}</p>

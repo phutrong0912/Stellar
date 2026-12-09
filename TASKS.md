@@ -38,6 +38,11 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Có danh sách xem và giữ chỗ với thời hạn 72 giờ/30 phút. Kiểm thử cạnh tranh giữ chỗ, hết hạn, gửi lại và chống tự giữ chỗ theo định danh.
 - Đã thêm khóa đủ vốn và hoàn vốn mô phỏng trên SQLite. Chỉ phiên đang giữ chỗ được khóa vốn. Nếu người vay hủy hoặc hết 24 giờ, khoản vay chờ hoàn toàn bộ về số dư mô phỏng của người cấp vốn. Giải ngân, ký ví, chuyển tài sản và đối soát thuộc luồng sau.
 
+## Giao diện mô phỏng của P06
+
+- Trang demo có điều hướng đến hồ sơ, điểm tín nhiệm, hạn mức và yêu cầu vay. Mục cấp vốn mở sau xác minh hồ sơ mẫu. Mỗi trạng thái hồ sơ có hướng dẫn thao tác tiếp theo.
+- Kiểm tra bản build với API và SQLite tạm qua hai phiên, từ nộp hồ sơ, bổ sung chứng từ, xác minh đến đăng vay, giữ chỗ, khóa và hoàn vốn mẫu. Kiểm tra bố cục Chromium ở 320, 390 và 1440 px và chỉ báo focus khi dùng Tab. Xem [lộ trình](docs/IMPLEMENTATION_PLAN.md) để phân biệt phạm vi nghiệm thu của P06.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.

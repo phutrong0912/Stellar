@@ -63,8 +63,8 @@ export function TestLoanQuote() {
 
   const terms = TEST_LOAN_TERMS[grade];
   return (
-    <section className="card loan-quote" aria-labelledby="loan-quote-title">
-      <h2 id="loan-quote-title">3. Mô phỏng hạn mức và lịch trả góp tVND</h2>
+    <section className="card loan-quote" id="han-muc" tabIndex={-1} aria-labelledby="loan-quote-title">
+      <h2 id="loan-quote-title">Hạn mức và lịch trả góp</h2>
       <p>Dữ liệu và hạng tín nhiệm dùng để thử công thức. Hạn mức hiển thị là giá trị tham chiếu.</p>
       <div className="form-grid">
         <label>Hạng tín nhiệm mẫu

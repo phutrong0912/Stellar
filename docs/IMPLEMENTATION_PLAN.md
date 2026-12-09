@@ -20,3 +20,8 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 
 - Đã hoàn tất khởi tạo workspace không cần Docker (`npm` workspaces: `packages/shared`, `apps/api`, `apps/web`, `contracts/reputation`, `contracts/escrow`), script đa nền tảng `scripts/setup.mjs`, `scripts/prisma.mjs`, `scripts/smoke.mjs` và workflow `.github/workflows/ci.yml`.
 - Đã kiểm chứng thực tế trên máy: `npm run setup`, `npm run db:validate`, `npm run lint`, `npm test` (9/9 test đạt), `npm run build`, `npm run smoke` (Web 3000 + API 3001 + SQLite + Stellar Testnet RPC ledger `6023615`) và `cargo fmt`/`clippy`/`cargo test`/`stellar contract build` cho 2 tệp Wasm. Xem chi tiết tại [TASKS.md](../TASKS.md).
+
+## Kiểm tra giao diện mô phỏng của P06
+
+- Đã thử luồng mẫu với bản build Web, API và SQLite tạm qua hai phiên người dùng. Điểm tín nhiệm và hạn mức dùng các tình huống mẫu riêng. Nghiệm thu đầy đủ P06 cần luồng giao dịch trên Stellar Testnet theo bảng trên.
+- Trên Chromium, điều hướng hiển thị bốn cột ở 1440 px và hai cột ở 390 và 320 px. Trang không cuộn ngang ở các kích thước này và phím Tab hiển thị chỉ báo focus tại liên kết đầu tiên.
