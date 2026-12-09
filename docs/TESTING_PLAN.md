@@ -23,4 +23,6 @@ Kiểm thử tích hợp hồ sơ mẫu dùng một cơ sở SQLite tạm. Kịc
 
 Kiểm thử công thức mô phỏng tVND tại `packages/shared/test/testLoanQuote.test.ts`. Đối chiếu ca Fintech vay 3 triệu trong 3 tháng với ba kỳ trả 1.020.066, 1.020.066 và 1.020.067 tVND. Kiểm tra mức trả tối đa của hộ kinh doanh và freelancer, trần và kỳ hạn theo hạng, thiếu dữ liệu, dòng tiền âm, hạn mức dưới mức vay tối thiểu, ngày cuối tháng và số dư kỳ cuối.
 
+Bổ sung ca PDF cho cửa sổ 3–6 tháng đã kết thúc, chi phí thận trọng, nợ cao nhất trong kỳ hạn và hạn mức 8.234.000 tVND. Đối chiếu điểm 99, 90, 98 và điểm freelancer 88. Khi dữ liệu lịch sử hoặc tỷ lệ xác minh nguồn thu chưa đủ, kiểm thử điểm tổng và hạng đều để trống.
+
 Cập nhật bằng chứng kiểm thử vào [TASKS.md](../TASKS.md) và [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) sau mỗi pha.

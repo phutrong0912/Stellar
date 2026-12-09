@@ -221,11 +221,11 @@ th {
   margin-top: 12px;
 }
 
-.loan-quote {
+.loan-quote, .sample-credit-score {
   margin-bottom: 24px;
 }
 
-.loan-quote select, .loan-quote button {
+.loan-quote select, .loan-quote button, .sample-credit-score select {
   font: inherit;
   border: 1px solid #cbd5e1;
   border-radius: 8px;

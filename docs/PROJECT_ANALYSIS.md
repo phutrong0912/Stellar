@@ -37,7 +37,13 @@ Sau khi có yêu cầu bổ sung, người nộp phải thêm ít nhất một c
 
 Đối chiếu phản hồi Fintech trong “Trả lời các câu hỏi.docx”, mục 3–5 và ca 9.1–9.3. Công thức mới cho mô phỏng Web dùng số thấp hơn giữa bình quân và trung vị thu nhập ròng từ kỳ đã được chọn và xác minh. Mức trả tối đa mỗi tháng là số nhỏ nhất trong 30% thu nhập ròng, 70% dòng tiền còn lại, và 50% thu nhập ròng trừ nợ đang trả, với sàn bằng 0. DTI chia nợ đang trả cho thu nhập ròng trước khi trừ nợ. Hạng A/B/C áp dụng mức tối thiểu 500.000 tVND, trần 10/5/2 triệu, kỳ hạn 1–6/1–3/1–3 tháng và lãi năm 12%/15%/18%. Hạng D không đề xuất vay. Hạng B cần xác minh bổ sung; hạng C cần thẩm định thủ công.
 
-Lịch trả góp dùng dư nợ giảm dần, lãi tháng bằng lãi năm chia 12, phí dịch vụ bằng 0. Ngày đến hạn bám ngày giải ngân, điều chỉnh về cuối tháng khi cần. Gốc và lãi hiển thị theo số nguyên tVND, kỳ cuối tất toán toàn bộ gốc còn lại. Tính toán trên Web dùng dữ liệu và hạng giả lập. Sử dụng 3–6 giá trị tháng đã chọn làm đầu vào, trong khi cách chọn cửa sổ hồ sơ thực tế và áp dụng phê duyệt B/C còn chờ chốt. Hạn mức hiện là giá trị tham chiếu theo đơn vị tVND, dựa trên công thức và kiểm tra từng kỳ. Chưa dùng số 8.234.000 tVND trong ca mẫu làm quy tắc làm tròn chung. Bảng điểm chi tiết còn chờ xác nhận. Mô phỏng này độc lập với hàm lãi đơn dùng cho contract hiện tại.
+Lịch trả góp dùng dư nợ giảm dần, lãi tháng bằng lãi năm chia 12, phí dịch vụ bằng 0. Ngày đến hạn bám ngày giải ngân, điều chỉnh về cuối tháng khi cần. Gốc và lãi hiển thị theo số nguyên tVND, kỳ cuối tất toán toàn bộ gốc còn lại. Tính toán trên Web dùng dữ liệu giả lập. Mô phỏng này độc lập với hàm lãi đơn dùng cho contract hiện tại.
+
+### Bổ sung theo PDF phản hồi Fintech
+
+Áp dụng phản hồi PDF mục 1–4 cho mô phỏng Testnet. Chọn tối đa 6 tháng đã kết thúc gần nhất, liên tục và đã xác minh, yêu cầu tối thiểu 3 tháng. Lấy số thấp hơn giữa bình quân và trung vị thu nhập, số cao hơn giữa bình quân và trung vị chi phí, và khoản nợ cao nhất trong các kỳ của khoản vay dự kiến. Khi các phép tổng hợp ra phần lẻ nhỏ hơn 1 tVND, dùng số nguyên thận trọng là làm tròn thu nhập xuống và chi phí lên. Dữ liệu nợ được cung cấp theo kỳ, giá trị chưa xác minh không được coi là nợ bằng 0.
+
+Hạn mức và tiền yêu cầu vay làm tròn xuống hàng nghìn, với ngưỡng tối thiểu 500.000 tVND. Điểm chi tiết dùng chung cho ba nhóm sau khi dữ liệu từng nhóm được chuẩn hóa. Lịch sử không tồn tại và nghĩa vụ có tồn tại nhưng thiếu dữ liệu là hai trạng thái khác nhau. Tỷ lệ xác minh nguồn thu chỉ nhận kết quả đã cung cấp, ví dụ 100% trong ca mẫu. Khi thiếu tỷ lệ hoặc tỷ lệ dưới 80%, điểm tổng và hạng để trống. Cách xác định tử số và mẫu số vẫn chờ Fintech. Mô phỏng lấy hạng cho phép thử bảng hạn mức độc lập với quyết định đăng khoản vay.
 
 ## Rủi ro quyết định phạm vi
 

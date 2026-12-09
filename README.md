@@ -38,7 +38,7 @@ Mở trình duyệt vào:
 
 Mở mục **Mô phỏng hạn mức và lịch trả góp tVND**. Ca mặc định lấy số liệu đã xác nhận từ Fintech, gồm thu nhập 10 triệu, chi phí 5 triệu, nợ đang trả 1 triệu mỗi tháng và khoản vay mẫu 3 triệu trong 3 tháng. Có thể chọn hạng mẫu và sửa số liệu để thử trần vay, lãi suất, lịch trả và giới hạn theo dòng tiền.
 
-Hạn mức trên màn hình là giá trị tham chiếu làm tròn theo đơn vị tVND trong mô phỏng. Quy tắc làm tròn nghiệp vụ còn chờ Fintech xác nhận. Hạng nhập từ ca mẫu; chức năng này chưa dùng để duyệt khoản vay, ghi lên Stellar hoặc thay đổi hợp đồng Escrow.
+Hạn mức và số tiền vay trên màn hình được làm tròn xuống hàng nghìn tVND. Gốc và lãi từng kỳ vẫn tính đến 1 tVND. Chọn **Chấm điểm tín nhiệm theo ca mẫu** để xem bảng điểm và các ca quá hạn, trả bù, chưa từng vay hoặc còn thiếu tỷ lệ xác minh nguồn thu. Hạng nhập trong mô phỏng hạn mức tách khỏi hồ sơ vay và giao dịch Stellar.
 
 ### Hồ sơ và duyệt chứng từ mẫu
 

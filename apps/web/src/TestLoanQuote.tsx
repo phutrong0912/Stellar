@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { quoteTestLoan, TEST_LOAN_MINIMUM, TEST_LOAN_TERMS, type TestLoanGrade } from '@stellar-p2p/shared';
+import { parseCalendarDate, quoteTestLoan, TEST_LOAN_MINIMUM, TEST_LOAN_TERMS, type TestLoanGrade } from '@stellar-p2p/shared';
 
 const money = new Intl.NumberFormat('vi-VN');
 const grades: TestLoanGrade[] = ['A', 'B', 'C', 'D'];
 const reasons = {
   GRADE_D: 'Hạng D không có đề xuất vay trong bản thử.',
-  NO_AMOUNT_IN_RANGE: 'Khả năng trả nợ chưa đủ cho mức vay tối thiểu ở kỳ hạn này.',
+  INCOME_WINDOW: 'Cần ít nhất 3 tháng liên tục đã xác minh.',
+  DEBT_SCHEDULE: 'Còn thiếu dữ liệu nợ trong kỳ hạn vay.',
+  INELIGIBLE_LIMIT: 'Khả năng trả nợ chưa đủ cho mức vay tối thiểu ở kỳ hạn này.',
   BELOW_MINIMUM: `Mức vay tối thiểu là ${money.format(TEST_LOAN_MINIMUM)} tVND.`,
   ABOVE_LIMIT: 'Số tiền yêu cầu vượt hạn mức tham chiếu.',
   INSTALLMENT_OVER_CAP: 'Có kỳ trả vượt mức trả tối đa sau khi làm tròn.',
@@ -30,8 +32,8 @@ export function TestLoanQuote() {
   const [grade, setGrade] = useState<TestLoanGrade>('A');
   const [incomeCount, setIncomeCount] = useState(3);
   const [incomes, setIncomes] = useState(Array<string>(6).fill('10000000'));
-  const [expenses, setExpenses] = useState('5000000');
-  const [existingDebt, setExistingDebt] = useState('1000000');
+  const [expenses, setExpenses] = useState(Array<string>(6).fill('5000000'));
+  const [debts, setDebts] = useState(Array<string>(6).fill('1000000'));
   const [principal, setPrincipal] = useState('3000000');
   const [months, setMonths] = useState(3);
   const [disbursedOn, setDisbursedOn] = useState('2026-12-07');
@@ -39,11 +41,20 @@ export function TestLoanQuote() {
   let quote: ReturnType<typeof quoteTestLoan> | undefined;
   let error: string | undefined;
   try {
+    const assessment = parseCalendarDate(disbursedOn);
     quote = quoteTestLoan({
-      grade, months, disbursedOn,
-      monthlyNetIncome: incomes.slice(0, incomeCount).map((value, index) => parseMoney(value, `Thu nhập tháng ${index + 1}`)),
-      monthlyExpenses: parseMoney(expenses, 'Chi phí'),
-      monthlyExistingDebt: parseMoney(existingDebt, 'Nghĩa vụ nợ'),
+      grade, termMonths: months, disbursedOn, assessedOn: disbursedOn,
+      months: incomes.slice(0, incomeCount).map((value, index) => {
+        const month = new Date(assessment);
+        month.setUTCMonth(assessment.getUTCMonth() - incomeCount + index, 1);
+        const netIncome = parseMoney(value, `Thu nhập tháng ${index + 1}`);
+        return {
+          month: month.toISOString().slice(0, 7), verified: true, netIncome,
+          expenses: parseMoney(expenses[index]!, `Chi phí tháng ${index + 1}`),
+          incomeActivity: netIncome > 0n,
+        };
+      }),
+      debtsByPeriod: debts.slice(0, months).map((value, index) => parseMoney(value, `Nợ kỳ ${index + 1}`)),
       principal: parseMoney(principal, 'Số tiền vay'),
     });
   } catch (err) {
@@ -78,12 +89,22 @@ export function TestLoanQuote() {
             }} />
           </label>
         ))}
-        <label>Chi phí mỗi tháng
-          <input inputMode="numeric" value={expenses} onChange={(event) => setExpenses(event.target.value)} />
-        </label>
-        <label>Nợ đang trả mỗi tháng
-          <input inputMode="numeric" value={existingDebt} onChange={(event) => setExistingDebt(event.target.value)} />
-        </label>
+        {expenses.slice(0, incomeCount).map((expense, index) => (
+          <label key={index}>Chi phí tháng {index + 1}
+            <input inputMode="numeric" value={expense} onChange={(event) => {
+              const value = event.target.value;
+              setExpenses(expenses.map((item, position) => position === index ? value : item));
+            }} />
+          </label>
+        ))}
+        {debts.slice(0, months).map((debt, index) => (
+          <label key={index}>Nợ hiện có cần trả kỳ {index + 1}
+            <input inputMode="numeric" value={debt} onChange={(event) => {
+              const value = event.target.value;
+              setDebts(debts.map((item, position) => position === index ? value : item));
+            }} />
+          </label>
+        ))}
         <label>Số tiền muốn vay
           <input inputMode="numeric" value={principal} onChange={(event) => setPrincipal(event.target.value)} />
         </label>
@@ -100,15 +121,21 @@ export function TestLoanQuote() {
       {error && <p className="pill pill-err" role="alert">{error}</p>}
       {quote && (
         <div aria-live="polite">
-          <div className="note">
+          {quote.remainingCash !== null && <div className="note">
+            <div>Thu nhập dùng để tính <strong>{money.format(quote.netIncome!)} tVND</strong></div>
+            <div>Chi phí dùng để tính <strong>{money.format(quote.monthlyExpenses!)} tVND</strong></div>
+            <div>Nợ cao nhất trong kỳ hạn <strong>{money.format(quote.existingDebt!)} tVND</strong></div>
             <div>Dòng tiền còn lại <strong>{money.format(quote.remainingCash)} tVND</strong></div>
             <div>Tỷ lệ nợ/thu nhập <strong>{quote.dtiBps === null ? 'Không xác định' : percent(quote.dtiBps)}</strong></div>
-            <div>Mức trả tối đa mỗi tháng <strong>{money.format(quote.maxMonthlyPayment)} tVND</strong></div>
+            <div>Mức trả tối đa mỗi tháng <strong>{money.format(quote.maxMonthlyPayment!)} tVND</strong></div>
             <div>Hạn mức tham chiếu <strong>{quote.estimatedLimit === null ? 'Chưa có' : `${money.format(quote.estimatedLimit)} tVND`}</strong></div>
             {quote.annualRateBps !== null && <div>Lãi suất năm <strong>{percent(quote.annualRateBps)}</strong></div>}
-          </div>
+          </div>}
           {grade === 'B' && <p>Hạng B cần xác minh thêm thu nhập và nghĩa vụ nợ.</p>}
           {grade === 'C' && <p>Hạng C cần thẩm định thủ công.</p>}
+          {quote.principal.toString() !== principal.trim() && (
+            <p>Số tiền dùng để tính đã làm tròn xuống <strong>{money.format(quote.principal)} tVND</strong>.</p>
+          )}
           {quote.reason && <p className="pill pill-warn">{reasons[quote.reason]}</p>}
           {quote.reason === 'ABOVE_LIMIT' && quote.estimatedLimit !== null && (
             <button type="button" onClick={() => setPrincipal(String(quote?.estimatedLimit))}>Dùng hạn mức tham chiếu</button>

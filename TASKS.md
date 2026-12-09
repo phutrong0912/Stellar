@@ -23,13 +23,14 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 
 - Lưu hồ sơ và chứng từ mẫu trong SQLite. Người nộp gửi, xem lý do yêu cầu bổ sung, thêm/thay chứng từ và gửi lại từ giao diện Web.
 - Có hàng chờ người duyệt cục bộ, kết quả xác minh hoặc không hợp lệ, lịch sử thao tác và kiểm tra phiên bản khi cập nhật.
-- Chấm điểm và chính sách hạn mức của hồ sơ vẫn chờ Fintech. KYC thật, tải tệp thật và đăng nhập Freighter thuộc phần triển khai sau.
+- Kết quả duyệt hồ sơ mẫu chưa tự kích hoạt chấm điểm hay cấp hạn mức. KYC thật, tải tệp thật và đăng nhập Freighter thuộc phần triển khai sau.
 
 ## Phần mô phỏng khoản vay của P02
 
 - Đã thêm mô phỏng Web và công thức chung cho DTI, hạn mức tham chiếu theo khả năng trả và theo hạng mẫu, lịch trả góp tVND theo dư nợ giảm dần.
 - Kiểm thử đối chiếu ca người hưởng lương, hộ kinh doanh, freelancer, hạng và giới hạn, hồ sơ thiếu thu nhập, ngày cuối tháng và chênh lệch làm tròn kỳ cuối.
-- Chờ Fintech xác nhận bảng quy đổi điểm tự động và làm tròn hạn mức trước khi dùng kết quả cho hồ sơ vay.
+- Đã cập nhật cửa sổ 3–6 tháng liên tục, chi phí và nợ theo kỳ hạn. Hạn mức và số tiền vay làm tròn xuống hàng nghìn tVND.
+- Đã thêm bảng chấm điểm chi tiết theo PDF trên ca mẫu. Chờ Fintech xác nhận cách tính tỷ lệ xác minh nguồn thu trước khi nối chấm điểm vào hồ sơ và dùng để duyệt vay.
 
 ## Bằng chứng P01
 

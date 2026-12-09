@@ -1,54 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  DEFAULT_TEST_POLICY,
-  evaluateCreditScore,
-  formatSmallestUnit,
   type ReadyResponse,
   type StellarConfigResponse,
-  type VerifiedEvidenceInput,
 } from '@stellar-p2p/shared';
 
 import { SampleOnboarding } from './SampleOnboarding.js';
+import { TestCreditScore } from './TestCreditScore.js';
 import { TestLoanQuote } from './TestLoanQuote.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:3001';
-
-const SAMPLE_EVIDENCES: VerifiedEvidenceInput[] = [
-  {
-    id: 'bill-elec-1',
-    sourceType: 'ELECTRICITY',
-    obligationFingerprint: 'evn-2026-08',
-    dueAt: '2026-08-15T00:00:00Z',
-    paidAt: '2026-08-12T00:00:00Z',
-    verificationStatus: 'VERIFIED',
-    consentActive: true,
-  },
-  {
-    id: 'bill-water-1',
-    sourceType: 'WATER',
-    obligationFingerprint: 'sawaco-2026-09',
-    dueAt: '2026-09-15T00:00:00Z',
-    paidAt: '2026-09-14T00:00:00Z',
-    verificationStatus: 'VERIFIED',
-    consentActive: true,
-  },
-  {
-    id: 'bill-tuition-1',
-    sourceType: 'TUITION',
-    obligationFingerprint: 'uni-hk1-2026',
-    dueAt: '2026-09-20T00:00:00Z',
-    paidAt: '2026-09-18T00:00:00Z',
-    verificationStatus: 'VERIFIED',
-    consentActive: true,
-  },
-];
 
 export function App() {
   const [ready, setReady] = useState<ReadyResponse | null>(null);
   const [config, setConfig] = useState<StellarConfigResponse | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const [verifiedCount, setVerifiedCount] = useState(3);
 
   useEffect(() => {
     let active = true;
@@ -78,11 +44,6 @@ export function App() {
       active = false;
     };
   }, []);
-
-  const scoringDemo = useMemo(() => {
-    const subset = SAMPLE_EVIDENCES.slice(0, verifiedCount);
-    return evaluateCreditScore(subset, DEFAULT_TEST_POLICY);
-  }, [verifiedCount]);
 
   return (
     <main className="container">
@@ -134,50 +95,9 @@ export function App() {
           )}
         </div>
 
-        <div className="card">
-          <h2>2. Thử nghiệm Chấm điểm Tín nhiệm (Fintech)</h2>
-          <label>
-            Số hóa đơn điện/nước/học phí đã xác minh ({verifiedCount}/3):
-            <input
-              type="range"
-              min={0}
-              max={3}
-              value={verifiedCount}
-              onChange={(e) => setVerifiedCount(Number(e.target.value))}
-            />
-          </label>
-          <div style={{ marginTop: 12 }}>
-            <div className="status-row">
-              <span>Trạng thái</span>
-              <span
-                className={`pill ${
-                  scoringDemo.outcome === 'ELIGIBLE' ? 'pill-ok' : 'pill-warn'
-                }`}
-              >
-                {scoringDemo.outcome}
-              </span>
-            </div>
-            <div className="status-row">
-              <span>Điểm / Hạng SBT</span>
-              <strong>
-                {scoringDemo.score ?? 'Chưa cấp'} ({scoringDemo.band})
-              </strong>
-            </div>
-            <div className="status-row">
-              <span>Hạn mức vay tối đa</span>
-              <span className="mono">
-                {scoringDemo.maxAmount
-                  ? `${formatSmallestUnit(scoringDemo.maxAmount)} USDC`
-                  : 'Bị chặn (thiếu bằng chứng)'}
-              </span>
-            </div>
-            <div className="status-row">
-              <span>Mã lý do</span>
-              <span className="mono">{scoringDemo.reasonCodes.join(', ')}</span>
-            </div>
-          </div>
-        </div>
       </section>
+
+      <TestCreditScore />
 
       <TestLoanQuote />
 

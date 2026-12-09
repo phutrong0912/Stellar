@@ -1,21 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { quoteTestLoan, type TestLoanInput } from '../src/testLoanQuote.js';
+import { assessTestCredit, type CreditEvidence } from '../src/testCreditAssessment.js';
+import { summarizeVerifiedFinances } from '../src/verifiedFinances.js';
 
+const history = (income: bigint[], expenses: bigint | bigint[]) => income.map((netIncome, index) => ({
+  month: `2026-${String(12 - income.length + index).padStart(2, '0')}`,
+  verified: true, netIncome, expenses: typeof expenses === 'bigint' ? expenses : expenses[index]!,
+  incomeActivity: netIncome > 0n,
+}));
+const salaryMonths = history([10_000_000n, 10_000_000n, 10_000_000n], 5_000_000n);
 const salary: TestLoanInput = {
-  grade: 'A', monthlyNetIncome: [10_000_000n, 10_000_000n, 10_000_000n],
-  monthlyExpenses: 5_000_000n, monthlyExistingDebt: 1_000_000n,
-  principal: 3_000_000n, months: 3, disbursedOn: '2026-12-07',
+  grade: 'A', months: salaryMonths, debtsByPeriod: [1_000_000n, 1_000_000n, 1_000_000n],
+  principal: 3_000_000n, termMonths: 3, assessedOn: '2026-12-07', disbursedOn: '2026-12-07',
+};
+const salaryCredit: CreditEvidence = {
+  ...salary, segment: 'SALARIED', verifiedIncomeBps: 10_000, criticalEvidenceComplete: true,
+  kycPassed: true, consentActive: true, fraudDetected: false, debtVerification: 'FULL',
+  overdueDays: 0, recurringPayments: { status: 'KNOWN', onTime: 10, due: 10 },
+  loanPayments: { status: 'KNOWN', onTime: 10, due: 10 }, operatingMonths: 18,
+  identityAndProfessionVerified: true, documents: 'COMPLETE', consistency: 'MATCH',
 };
 
-test('matches the Fintech salary example on affordability, interest and every installment', () => {
+test('matches the Fintech salary example and rounds down only the limit and requested principal', () => {
   const result = quoteTestLoan(salary);
   assert.equal(result.reason, null);
   assert.equal(result.netIncome, 10_000_000n);
   assert.equal(result.remainingCash, 4_000_000n);
   assert.equal(result.dtiBps, 1_000n);
   assert.equal(result.maxMonthlyPayment, 2_800_000n);
-  assert.equal(result.estimatedLimit, 8_234_758n);
+  assert.equal(result.estimatedLimit, 8_234_000n);
   assert.equal(result.schedule?.totalRepayable, 3_060_199n);
   assert.equal(result.schedule?.totalInterest, 60_199n);
   assert.deepEqual(result.schedule?.rows, [
@@ -23,71 +37,123 @@ test('matches the Fintech salary example on affordability, interest and every in
     { dueDate: '2027-02-07', principal: 999_967n, interest: 20_099n, total: 1_020_066n, outstanding: 1_009_967n },
     { dueDate: '2027-03-07', principal: 1_009_967n, interest: 10_100n, total: 1_020_067n, outstanding: 0n },
   ]);
+  assert.equal(quoteTestLoan({ ...salary, principal: 3_000_999n }).principal, 3_000_000n);
 });
 
-test('applies the same affordability rule to the business and freelance examples', () => {
-  const business = quoteTestLoan({
-    ...salary, monthlyNetIncome: Array<bigint>(3).fill(8_500_000n), monthlyExpenses: 3_000_000n,
+test('uses the lower income, higher expenses, and highest debt payment within the chosen term', () => {
+  const result = quoteTestLoan({
+    ...salary, months: history([8_000_000n, 10_000_000n, 15_000_000n], [4_000_000n, 5_000_000n, 7_000_000n]),
+    debtsByPeriod: [1_000_000n, 1_500_000n, 2_000_000n, 9_000_000n],
   });
-  assert.equal(business.maxMonthlyPayment, 2_550_000n);
-
-  const freelance = quoteTestLoan({
-    ...salary, monthlyNetIncome: Array<bigint>(3).fill(8_000_000n),
-    monthlyExpenses: 4_000_000n, monthlyExistingDebt: 0n,
-  });
-  assert.equal(freelance.maxMonthlyPayment, 2_400_000n);
-
-  const highDebt = quoteTestLoan({ ...salary, monthlyExpenses: 0n, monthlyExistingDebt: 4_000_000n });
-  assert.equal(highDebt.maxMonthlyPayment, 1_000_000n);
+  assert.equal(result.netIncome, 10_000_000n);
+  assert.equal(result.monthlyExpenses, 5_333_334n);
+  assert.equal(result.existingDebt, 2_000_000n);
+  assert.equal(result.maxMonthlyPayment, 1_866_666n);
+  assert.equal(quoteTestLoan({ ...salary, months: history([1_000_000n, 10_000_000n, 10_000_000n], 1n) }).netIncome, 7_000_000n);
 });
 
-test('uses the lower of mean and median, and rejects incomplete or invalid financial inputs', () => {
-  const outlier = quoteTestLoan({ ...salary, monthlyNetIncome: [10_000_000n, 10_000_000n, 100_000_000n] });
-  assert.equal(outlier.netIncome, 10_000_000n);
-  const evenMonths = quoteTestLoan({ ...salary, monthlyNetIncome: [2_000_000n, 4_000_000n, 6_000_000n, 8_000_003n] });
-  assert.equal(evenMonths.netIncome, 5_000_000n);
-  const lowOutlier = quoteTestLoan({ ...salary, monthlyNetIncome: [1_000_000n, 10_000_000n, 10_000_000n] });
-  assert.equal(lowOutlier.netIncome, 7_000_000n);
-  assert.throws(() => quoteTestLoan({ ...salary, monthlyNetIncome: [8_000_000n] }), /3 đến 6/);
-  assert.throws(() => quoteTestLoan({ ...salary, monthlyExpenses: -1n }), /từ 0/);
-  assert.throws(() => quoteTestLoan({ ...salary, disbursedOn: '2027-02-29' }), /không hợp lệ/);
+test('uses all recent contiguous verified closed months, capped at six', () => {
+  const data = { ...salary, months: history([99n, 100n, 200n, 300n, 400n, 500n, 600n], 0n) };
+  const withCurrent = { ...data, months: [...data.months, { month: '2026-12', verified: true, netIncome: 1n, expenses: 0n, incomeActivity: true }] };
+  const selected = summarizeVerifiedFinances(withCurrent);
+  assert.equal(selected.status, 'READY');
+  if (selected.status !== 'READY') return;
+  assert.deepEqual(selected.months.map((month) => month.month), ['2026-11', '2026-10', '2026-09', '2026-08', '2026-07', '2026-06']);
+  for (const n of [4, 5]) {
+    const partial = summarizeVerifiedFinances({ ...withCurrent, months: data.months.slice(-n) });
+    assert.equal(partial.status === 'READY' ? partial.months.length : 0, n);
+  }
+  const gap = { ...data, months: data.months.map((m) => m.month === '2026-09' ? { ...m, verified: false } : m) };
+  assert.equal(quoteTestLoan(gap).reason, 'INCOME_WINDOW');
+  assert.equal(quoteTestLoan({ ...salary, debtsByPeriod: [0n, null, 0n] }).reason, 'DEBT_SCHEDULE');
 });
 
-test('enforces each test grade rate, amount range and term in the simulation', () => {
-  const availableIncome = { ...salary, monthlyNetIncome: Array<bigint>(3).fill(100_000_000n) };
-  assert.equal(quoteTestLoan(availableIncome).estimatedLimit, 10_000_000n);
-  const gradeB = quoteTestLoan({ ...availableIncome, grade: 'B' });
+test('keeps the Fintech business and freelancer monthly payment examples', () => {
+  assert.equal(quoteTestLoan({
+    ...salary, months: history([8_500_000n, 8_500_000n, 8_500_000n], 3_000_000n),
+  }).maxMonthlyPayment, 2_550_000n);
+  assert.equal(quoteTestLoan({
+    ...salary, months: history([7_500_000n, 8_000_000n, 8_500_000n], 4_000_000n), debtsByPeriod: [0n, 0n, 0n],
+  }).maxMonthlyPayment, 2_400_000n);
+  assert.equal(quoteTestLoan({
+    ...salary, months: history([10_000_000n, 10_000_000n, 10_000_000n], 0n), debtsByPeriod: [4_000_000n, 4_000_000n, 4_000_000n],
+  }).maxMonthlyPayment, 1_000_000n);
+});
+
+test('enforces grade bounds and stops below the minimum after rounding', () => {
+  const high = { ...salary, months: history([100_000_000n, 100_000_000n, 100_000_000n], 0n) };
+  assert.equal(quoteTestLoan(high).estimatedLimit, 10_000_000n);
+  const gradeB = quoteTestLoan({ ...high, grade: 'B' });
   assert.equal(gradeB.estimatedLimit, 5_000_000n);
   assert.equal(gradeB.annualRateBps, 1_500);
-  const gradeC = quoteTestLoan({ ...availableIncome, grade: 'C' });
+  const gradeC = quoteTestLoan({ ...high, grade: 'C' });
   assert.equal(gradeC.estimatedLimit, 2_000_000n);
   assert.equal(gradeC.annualRateBps, 1_800);
   assert.equal(gradeC.reason, 'ABOVE_LIMIT');
   assert.equal(quoteTestLoan({ ...salary, grade: 'D' }).estimatedLimit, null);
   assert.equal(quoteTestLoan({ ...salary, principal: 499_999n }).reason, 'BELOW_MINIMUM');
-  assert.throws(() => quoteTestLoan({ ...salary, grade: 'B', months: 4 }), /1 đến 3/);
-});
-
-test('returns no proposal when cash flow or affordability cannot support the minimum', () => {
+  assert.throws(() => quoteTestLoan({ ...salary, grade: 'B', termMonths: 4 }), /1 đến 3/);
+  assert.throws(() => quoteTestLoan({ ...salary, disbursedOn: '2027-02-29' }), /không hợp lệ/);
   const noCash = quoteTestLoan({
-    ...salary, monthlyNetIncome: [6_000_000n, 6_000_000n, 6_000_000n],
-    monthlyExpenses: 4_000_000n, monthlyExistingDebt: 3_000_000n,
+    ...salary, months: history([6_000_000n, 6_000_000n, 6_000_000n], 4_000_000n),
+    debtsByPeriod: [3_000_000n, 3_000_000n, 3_000_000n],
   });
   assert.equal(noCash.remainingCash, -1_000_000n);
-  assert.equal(noCash.maxMonthlyPayment, 0n);
-  assert.equal(noCash.reason, 'NO_AMOUNT_IN_RANGE');
-
-  const lowCap = quoteTestLoan({ ...salary, monthlyExpenses: 0n, monthlyExistingDebt: 4_900_000n });
-  assert.equal(lowCap.maxMonthlyPayment, 100_000n);
-  assert.equal(lowCap.estimatedLimit, null);
-  assert.equal(quoteTestLoan({ ...salary, monthlyNetIncome: [0n, 0n, 0n] }).dtiBps, null);
+  assert.equal(noCash.reason, 'INELIGIBLE_LIMIT');
+  const belowMinimum = quoteTestLoan({ ...salary, termMonths: 1, debtsByPeriod: [4_500_000n] });
+  assert.equal(belowMinimum.maxMonthlyPayment, 350_000n);
+  assert.equal(belowMinimum.estimatedLimit, null);
 });
 
-test('keeps the original due day after short months, including a leap February', () => {
+test('preserves calendar due days and keeps the final payment within the cap', () => {
   const result = quoteTestLoan({ ...salary, disbursedOn: '2028-01-31' });
   assert.deepEqual(result.schedule?.rows.map((row) => row.dueDate), ['2028-02-29', '2028-03-31', '2028-04-30']);
   const limit = result.estimatedLimit!;
   const atLimit = quoteTestLoan({ ...salary, principal: limit });
-  assert.ok(atLimit.schedule?.rows.every((row) => row.total <= atLimit.maxMonthlyPayment));
-  assert.equal(quoteTestLoan({ ...salary, principal: limit + 1n }).reason, 'ABOVE_LIMIT');
+  assert.ok(atLimit.schedule?.rows.every((row) => row.total <= atLimit.maxMonthlyPayment!));
+  assert.equal(quoteTestLoan({ ...salary, principal: limit + 1_000n }).reason, 'ABOVE_LIMIT');
+});
+
+test('recomputes the Fintech 99, 90, and 98 scores from payment events', () => {
+  const late: CreditEvidence = { ...salaryCredit, overdueDays: 7, loanPayments: { status: 'KNOWN', onTime: 10, due: 11 } };
+  assert.deepEqual([salaryCredit, late, { ...late, overdueDays: 0 }].map((evidence) => assessTestCredit(evidence).score), [99, 90, 98]);
+  assert.equal(assessTestCredit(salaryCredit).grade, 'A');
+});
+
+test('scores the freelancer with neutral loan history and avoids inventing missing evidence', () => {
+  const freelance: CreditEvidence = {
+    ...salaryCredit, segment: 'FREELANCER', months: history([7_500_000n, 8_000_000n, 8_500_000n], 4_000_000n),
+    debtsByPeriod: [0n, 0n, 0n], operatingMonths: 10,
+    loanPayments: { status: 'NONE' }, recurringPayments: { status: 'KNOWN', onTime: 9, due: 10 },
+  };
+  const score = assessTestCredit(freelance);
+  assert.equal(score.score, 88);
+  assert.equal(score.components?.incomeStability, 9);
+  assert.equal(score.components?.loanPayments, 5);
+  assert.equal(score.components?.overdueRecovery, 2);
+  assert.equal(assessTestCredit({ ...freelance, loanPayments: { status: 'MISSING' } }).score, null);
+  assert.equal(assessTestCredit({ ...freelance, recurringPayments: { status: 'NONE' } }).components?.recurringPayments, 5);
+});
+
+test('blocks total score while source verification or mandatory evidence is missing', () => {
+  const pending = assessTestCredit({ ...salaryCredit, verifiedIncomeBps: null });
+  assert.equal(pending.reason, 'INCOME_RATIO_PENDING');
+  assert.equal(pending.score, null);
+  assert.equal(pending.grade, null);
+  assert.equal(pending.components?.incomeStability, 10);
+  assert.equal(assessTestCredit({ ...salaryCredit, verifiedIncomeBps: 7_999 }).score, null);
+  assert.equal(assessTestCredit({ ...salaryCredit, verifiedIncomeBps: 8_000 }).components?.incomeVerification, 5);
+  assert.equal(assessTestCredit({ ...salaryCredit, verifiedIncomeBps: 9_000 }).components?.incomeVerification, 8);
+  assert.equal(assessTestCredit({ ...salaryCredit, debtVerification: 'ALTERNATIVE' }).components?.debtStatus, 2);
+  assert.equal(assessTestCredit({ ...salaryCredit, criticalEvidenceComplete: false }).grade, null);
+  assert.equal(assessTestCredit({ ...salaryCredit, fraudDetected: true }).status, 'INELIGIBLE');
+});
+
+test('scores the same debt ratio boundaries for all three borrower segments', () => {
+  for (const segment of ['SALARIED', 'HOUSEHOLD_BUSINESS', 'FREELANCER'] as const) {
+    const points = [1_999_999n, 2_000_000n, 3_000_001n, 4_000_001n, 5_000_001n].map((debt) =>
+      assessTestCredit({ ...salaryCredit, segment, debtsByPeriod: [debt, debt, debt] }).components?.debtRatio,
+    );
+    assert.deepEqual(points, [15, 12, 9, 5, 0]);
+  }
 });
