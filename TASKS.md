@@ -32,6 +32,12 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Đã cập nhật cửa sổ 3–6 tháng liên tục, chi phí và nợ theo kỳ hạn. Hạn mức và số tiền vay làm tròn xuống hàng nghìn tVND.
 - Đã thêm bảng chấm điểm chi tiết theo PDF trên ca mẫu. Chờ Fintech xác nhận cách tính tỷ lệ xác minh nguồn thu trước khi nối chấm điểm vào hồ sơ và dùng để duyệt vay.
 
+## Đăng yêu cầu và giữ chỗ mẫu
+
+- Lưu bản nháp, xác nhận điều khoản, đăng và hủy yêu cầu bằng phiên mẫu. API kiểm tra hạng, hạn mức và giới hạn một yêu cầu đã đăng theo định danh mẫu.
+- Có danh sách xem và giữ chỗ với thời hạn 72 giờ/30 phút. Kiểm thử cạnh tranh giữ chỗ, hết hạn, gửi lại và chống tự giữ chỗ theo định danh.
+- Phạm vi hiện tại gồm trạng thái SQLite đến `RESERVED`. Ký ví, khóa vốn và đối soát thuộc luồng sau.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.

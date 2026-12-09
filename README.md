@@ -40,6 +40,12 @@ Mở mục **Mô phỏng hạn mức và lịch trả góp tVND**. Ca mặc đ�
 
 Hạn mức và số tiền vay trên màn hình được làm tròn xuống hàng nghìn tVND. Gốc và lãi từng kỳ vẫn tính đến 1 tVND. Chọn **Chấm điểm tín nhiệm theo ca mẫu** để xem bảng điểm và các ca quá hạn, trả bù, chưa từng vay hoặc còn thiếu tỷ lệ xác minh nguồn thu. Hạng nhập trong mô phỏng hạn mức tách khỏi hồ sơ vay và giao dịch Stellar.
 
+### Đăng yêu cầu vay và giữ chỗ mẫu
+
+Từ hai hồ sơ đã xác minh với định danh mẫu khác nhau, mở mục **Đăng yêu cầu vay mẫu**. Dùng An hoặc Bình, lưu bản nháp, kiểm tra điều khoản, đánh dấu đồng ý và đăng. Từ hồ sơ còn lại, tải danh sách rồi bấm **Giữ chỗ**. Mỗi định danh chỉ có một yêu cầu đã đăng. Hạn cấp vốn là 72 giờ, thời hạn giữ chỗ là tối đa 30 phút và không vượt hạn cấp vốn. Khi giữ chỗ hết hạn, khoản vay có thể quay lại danh sách chờ cấp vốn.
+
+Đây là luồng giả lập có lưu trạng thái SQLite. An và Bình dùng kết quả xác minh nguồn thu 100% được cung cấp trong ca Fintech. Hồ sơ chưa có tỷ lệ đó không thể đăng. Xác nhận bằng phiên mẫu thay cho ký ví trong luồng này. Giữ chỗ chưa khóa vốn hay chuyển tài sản.
+
 ### Hồ sơ và duyệt chứng từ mẫu
 
 Chạy lại `npm run setup` để bổ sung các bảng SQLite và tạo `SAMPLE_REVIEWER_TOKEN` trong tệp `.env` cục bộ. Khởi động lại Web/API, mở mục **Hồ sơ vay mẫu và duyệt chứng từ** rồi thử theo thứ tự:

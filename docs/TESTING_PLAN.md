@@ -25,4 +25,6 @@ Kiểm thử công thức mô phỏng tVND tại `packages/shared/test/testLoanQ
 
 Bổ sung ca PDF cho cửa sổ 3–6 tháng đã kết thúc, chi phí thận trọng, nợ cao nhất trong kỳ hạn và hạn mức 8.234.000 tVND. Đối chiếu điểm 99, 90, 98 và điểm freelancer 88. Khi dữ liệu lịch sử hoặc tỷ lệ xác minh nguồn thu chưa đủ, kiểm thử điểm tổng và hạng đều để trống.
 
+Kiểm thử đăng/giữ chỗ bằng SQLite và đồng hồ điều khiển. Kiểm tra yêu cầu chưa xác minh, hồ sơ chưa có tỷ lệ nguồn thu, hạn mức, xác nhận điều khoản, bản nháp không xuất hiện công khai, hai phiên cùng định danh đăng trùng, hai người giữ chỗ đồng thời, gửi lại không kéo dài thời hạn, hết 30 phút mở lại, giữ chỗ sát mốc 72 giờ, hết hạn và hủy giải phóng yêu cầu.
+
 Cập nhật bằng chứng kiểm thử vào [TASKS.md](../TASKS.md) và [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) sau mỗi pha.

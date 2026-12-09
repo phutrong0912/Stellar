@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { Router, type Request, type RequestHandler } from 'express';
+import { Router, type Request } from 'express';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { z, ZodError } from 'zod';
+import { z } from 'zod';
+import { endpoint, fail } from './sampleRouteSupport.js';
+import { sampleLoanRequestsRouter } from './sampleLoanRequests.js';
 import {
   sampleApplicantIds,
   sampleDocumentIds,
@@ -38,16 +40,6 @@ const caseInclude = {
 };
 type StoredCase = Prisma.SampleIntakeCaseGetPayload<{ include: typeof caseInclude }>;
 
-class IntakeError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
-
-function fail(status: number, message: string): never {
-  throw new IntakeError(status, message);
-}
-
 function bearer(req: Request): string {
   const token = req.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/i)?.[1];
   return token ?? fail(401, 'Cần mã truy cập hợp lệ.');
@@ -83,23 +75,7 @@ function serialize(record: StoredCase): SampleCase {
   };
 }
 
-function endpoint(handler: (req: Request, res: Parameters<RequestHandler>[1]) => Promise<void>): RequestHandler {
-  return (req, res, next) => {
-    void handler(req, res).catch((error: unknown) => {
-      if (error instanceof IntakeError) {
-        res.status(error.status).json({ message: error.message });
-        return;
-      }
-      if (error instanceof ZodError) {
-        res.status(400).json({ message: 'Dữ liệu không hợp lệ. Kiểm tra nội dung và phiên bản hồ sơ.' });
-        return;
-      }
-      next(error);
-    });
-  };
-}
-
-export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string | null): Router {
+export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string | null, now?: () => Date): Router {
   const router = Router();
   const reviewerHash = reviewerToken ? digest(reviewerToken) : null;
   router.use((_req, res, next) => {
@@ -156,6 +132,8 @@ export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string |
   function assertVersion(record: StoredCase, expected: number): void {
     if (record.version !== expected) fail(409, 'Hồ sơ đã thay đổi. Hãy tải lại trước khi tiếp tục.');
   }
+
+  router.use('/loan-requests', sampleLoanRequestsRouter(db, getOwned, now));
 
   router.get('/catalog', (_req, res) => {
     res.json({ applicants, documents, reviewEnabled: reviewerHash !== null } satisfies SampleCatalog);

@@ -4,3 +4,4 @@
 - Khi cần xem dữ liệu trực quan, chạy `npm run db:studio`.
 - Các migration nghiệp vụ chi tiết bắt đầu từ P02 (`npm run db:push` / `prisma migrate`).
 - `001_sample_intake.sql` bổ sung ba bảng hồ sơ mẫu và giữ nguyên dữ liệu cũ. Setup cục bộ dùng `npm run db:push`; kiểm thử tích hợp tạo SQLite tạm từ SQL này.
+- `002_sample_loan_requests.sql` bổ sung bản nháp, trạng thái đăng và giữ chỗ mẫu. Chạy `npm run setup` để đồng bộ SQLite trên nhánh hiện tại.

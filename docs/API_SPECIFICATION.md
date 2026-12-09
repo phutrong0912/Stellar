@@ -44,3 +44,17 @@ Tiền tố `/v1/sample-onboarding`. Các route này dùng danh mục giả lậ
 | `POST /review/cases/:id/decisions` | Người duyệt ghi `REQUEST_INFO`, `VERIFY` hoặc `REJECT` cho hồ sơ đang chờ duyệt. Gửi `expectedVersion`, thêm `note` bắt buộc nếu yêu cầu bổ sung hoặc từ chối. |
 
 Cập nhật phiên bản, chứng từ và lịch sử trong cùng giao dịch. Yêu cầu với phiên bản cũ hoặc sai trạng thái trả HTTP 409.
+
+## API đăng và giữ chỗ mẫu
+
+Tiền tố `/v1/sample-onboarding/loan-requests`. Yêu cầu Bearer token của hồ sơ mẫu đã xác minh.
+
+| Endpoint | Tác động |
+| --- | --- |
+| `GET /` | Liệt kê bản nháp và yêu cầu của phiên cùng danh sách đã đăng. Cập nhật trạng thái hết hạn theo đồng hồ API. |
+| `POST /` | Lưu bản nháp theo `clientRequestId`, mục đích, số tiền và kỳ hạn. API tính điều khoản từ dữ liệu Fintech mẫu. Dùng lại cùng mã cho cùng dữ liệu trả về bản nháp cũ. |
+| `POST /:id/publish` | Chủ bản nháp gửi `expectedVersion` và `confirmTerms: true`. Mở chờ cấp vốn 72 giờ. Mỗi định danh chỉ được có một yêu cầu đang mở hoặc giữ chỗ. |
+| `POST /:id/reserve` | Người khác định danh gửi `expectedVersion`. Chỉ giữ được yêu cầu đang mở, trong tối đa 30 phút và trong hạn cấp vốn. Phiên lặp lại cùng yêu cầu không kéo dài thời hạn. |
+| `POST /:id/cancel` | Chủ yêu cầu gửi `expectedVersion`. Hủy bản nháp hoặc yêu cầu còn hạn và xóa giữ chỗ nếu có. |
+
+Hết hạn giữ chỗ khi vẫn trong hạn cấp vốn sẽ mở lại yêu cầu. Hết hạn cấp vốn sẽ chuyển sang `EXPIRED`. Hạn được tính theo thời điểm xử lý của API. Các thao tác ở đây áp dụng cho dữ liệu mô phỏng, chưa tạo giao dịch hoặc khóa tài sản.

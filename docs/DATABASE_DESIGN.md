@@ -51,3 +51,7 @@ erDiagram
 ## Dữ liệu hồ sơ mẫu
 
 `SampleIntakeCase`, `SampleIntakeDocument` và `SampleIntakeEvent` là ba bảng SQLite dành cho quy trình mẫu. Hồ sơ lưu mã băm của mã truy cập người nộp. Chứng từ lưu ảnh chụp thông tin danh mục mẫu ở thời điểm đính kèm, gồm tiêu đề, nguồn và kỳ. Lịch sử mỗi phiên bản lưu hành động, vai trò và lý do mẫu. Khi nộp lại cùng loại chứng từ sau yêu cầu bổ sung, bản trước được giữ với trạng thái `SUPERSEDED`.
+
+## Yêu cầu vay mẫu
+
+`SampleLoanRequest` lưu điều khoản, phiên lập bản nháp, định danh đang có yêu cầu đã đăng, phiên giữ chỗ, các mốc thời hạn và phiên bản trạng thái. Khóa duy nhất theo `activeBorrowerKey` ngăn đăng trùng giữa hai phiên của cùng định danh. Bản nháp chưa có khóa này. Hủy hoặc hết hạn giải phóng khóa. Đăng, giữ chỗ và xử lý hết hạn dùng giao dịch SQLite và điều kiện phiên bản.

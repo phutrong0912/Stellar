@@ -249,3 +249,18 @@ th {
 .loan-quote-table th:not(:first-child), .loan-quote-table td {
   text-align: right;
 }
+
+.sample-loans {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.sample-loans h4 { margin: 8px 0 0; }
+.sample-loans .note button { margin: 6px 6px 0 0; }
+.sample-intake .sample-loan-confirm {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.sample-intake .sample-loan-confirm input { width: auto; }

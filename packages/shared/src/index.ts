@@ -6,3 +6,5 @@ export * from './sampleOnboarding.js';
 export * from './testLoanQuote.js';
 export * from './verifiedFinances.js';
 export * from './testCreditAssessment.js';
+export * from './sampleLoanRequests.js';
+export * from './testCreditFixtures.js';

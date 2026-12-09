@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { assessTestCredit, type CreditEvidence } from '@stellar-p2p/shared';
+import { assessTestCredit, testCreditSamples } from '@stellar-p2p/shared';
 
 const componentRows = [
   ['incomeVerification', 'Xác minh nguồn thu', 10], ['positiveIncome', 'Tháng có thu nhập dương', 10],
@@ -11,38 +11,9 @@ const componentRows = [
   ['documents', 'Chất lượng chứng từ', 4], ['consistency', 'Tính nhất quán', 3],
 ] as const;
 
-const sampleSalary: CreditEvidence = {
-  segment: 'SALARIED', assessedOn: '2026-12-07', termMonths: 3,
-  months: ['2026-09', '2026-10', '2026-11'].map((month) => ({
-    month, verified: true, netIncome: 10_000_000n, expenses: 5_000_000n, incomeActivity: true,
-  })),
-  debtsByPeriod: [1_000_000n, 1_000_000n, 1_000_000n],
-  verifiedIncomeBps: 10_000, criticalEvidenceComplete: true, kycPassed: true,
-  consentActive: true, fraudDetected: false, debtVerification: 'FULL', overdueDays: 0,
-  recurringPayments: { status: 'KNOWN', onTime: 10, due: 10 },
-  loanPayments: { status: 'KNOWN', onTime: 10, due: 10 },
-  operatingMonths: 18, identityAndProfessionVerified: true, documents: 'COMPLETE', consistency: 'MATCH',
-};
-const salaryWithLatePayment: CreditEvidence = {
-  ...sampleSalary, overdueDays: 7, loanPayments: { status: 'KNOWN', onTime: 10, due: 11 },
-};
-const samples: { title: string; evidence: CreditEvidence }[] = [
-  { title: 'Người hưởng lương — chờ tỷ lệ xác minh', evidence: { ...sampleSalary, verifiedIncomeBps: null } },
-  { title: 'Người hưởng lương — ca Fintech đã xác minh 100%', evidence: sampleSalary },
-  { title: 'Người hưởng lương — ca quá hạn', evidence: salaryWithLatePayment },
-  { title: 'Người hưởng lương — ca đã trả bù', evidence: { ...salaryWithLatePayment, overdueDays: 0 } },
-  { title: 'Freelancer — ca chưa từng vay', evidence: {
-    ...sampleSalary, segment: 'FREELANCER', operatingMonths: 10, debtsByPeriod: [0n, 0n, 0n],
-    months: sampleSalary.months.map((entry, index) => ({
-      ...entry, netIncome: 7_500_000n + 500_000n * BigInt(index), expenses: 4_000_000n,
-    })),
-    loanPayments: { status: 'NONE' }, recurringPayments: { status: 'KNOWN', onTime: 9, due: 10 },
-  } },
-];
-
 export function TestCreditScore() {
   const [sampleIndex, setSampleIndex] = useState(0);
-  const result = assessTestCredit(samples[sampleIndex]!.evidence);
+  const result = assessTestCredit(testCreditSamples[sampleIndex]!.evidence);
   const breakdown = result.components;
   return (
     <section className="card sample-credit-score" aria-labelledby="sample-credit-title">
@@ -50,7 +21,7 @@ export function TestCreditScore() {
       <p>Các ca dùng dữ liệu giả lập theo PDF. Tỷ lệ xác minh nguồn thu chỉ lấy từ giá trị Fintech đã ghi trong ca mẫu.</p>
       <label>Ca chấm điểm
         <select value={sampleIndex} onChange={(event) => setSampleIndex(Number(event.target.value))}>
-          {samples.map((sample, index) => <option key={sample.title} value={index}>{sample.title}</option>)}
+          {testCreditSamples.map((sample, index) => <option key={sample.title} value={index}>{sample.title}</option>)}
         </select>
       </label>
       <p className="note" aria-live="polite">

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { message, request, RequestError } from './sampleApi.js';
+import { SampleLoanRequests } from './SampleLoanRequests.js';
 import type {
   SampleApplicantId,
   SampleCase,
@@ -15,33 +17,6 @@ const labels = {
   CREATED: 'Tạo hồ sơ', DOCUMENT_ADDED: 'Thêm chứng từ', REQUEST_INFO: 'Yêu cầu bổ sung',
   VERIFY: 'Xác minh hồ sơ', REJECT: 'Đánh dấu không hợp lệ',
 };
-
-class RequestError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
-
-async function request<T>(base: string, path: string, token?: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${base}/v1/sample-onboarding${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    signal,
-  });
-  if (!response.ok) {
-    const details = await response.json().catch(() => null) as { message?: string } | null;
-    throw new RequestError(response.status, details?.message ?? 'Không xử lý được yêu cầu.');
-  }
-  return response.json() as Promise<T>;
-}
-
-function message(error: unknown): string {
-  return error instanceof RequestError ? error.message : 'Không kết nối được API hồ sơ mẫu. Hãy thử lại.';
-}
 
 function browserToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -157,6 +132,7 @@ function Borrower({ apiBase, catalog }: { apiBase: string; catalog: SampleCatalo
       {record ? (
         <>
           <CaseDetails record={record} />
+          {record.status === 'VERIFIED' && <SampleLoanRequests apiBase={apiBase} token={token} />}
           <div className="sample-case">
             <button type="button" disabled={busy} onClick={() => void update('/case')}>Tải lại hồ sơ</button>
             {editable && selectedTemplate && (

@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react';
+import { sampleLoanPurposes, type SampleLoanOverview, type SampleLoanPurpose, type SampleLoanRequest } from '@stellar-p2p/shared';
+import { message, request } from './sampleApi.js';
+
+const route = '/loan-requests';
+const money = new Intl.NumberFormat('vi-VN');
+const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
+const purposeLabels: Record<SampleLoanPurpose, string> = {
+  LIVING_EXPENSES: 'Chi phí sinh hoạt', WORK_EXPENSES: 'Chi phí công việc', BUSINESS_EXPENSES: 'Chi phí kinh doanh',
+};
+const statusLabels = {
+  DRAFT: 'Bản nháp', OPEN_FOR_FUNDING: 'Chờ cấp vốn', RESERVED: 'Đang giữ chỗ',
+  CANCELLED: 'Đã hủy', EXPIRED: 'Đã hết hạn',
+};
+
+function Details({ item }: { item: SampleLoanRequest }) {
+  return (
+    <>
+      <p><strong>{money.format(item.principal)} tVND</strong> · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
+      <p>{purposeLabels[item.purpose]} · {statusLabels[item.status]}</p>
+      {item.fundingDeadline && <p>Hạn cấp vốn <time dateTime={item.fundingDeadline}>{date.format(new Date(item.fundingDeadline))}</time></p>}
+      {item.reservationDeadline && <p>
+        {item.isReservedByMe ? 'Bạn giữ chỗ đến' : 'Hạn giữ chỗ'}{' '}
+        <time dateTime={item.reservationDeadline}>{date.format(new Date(item.reservationDeadline))}</time>
+      </p>}
+    </>
+  );
+}
+
+export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token: string }) {
+  const [overview, setOverview] = useState<SampleLoanOverview>();
+  const [amount, setAmount] = useState('3000000');
+  const [term, setTerm] = useState('3');
+  const [purpose, setPurpose] = useState<SampleLoanPurpose>('LIVING_EXPENSES');
+  const [confirmed, setConfirmed] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pendingDraft = useRef<{ terms: string; id: string } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    request<SampleLoanOverview>(apiBase, route, token, undefined, controller.signal)
+      .then(setOverview).catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); });
+    return () => controller.abort();
+  }, [apiBase, token]);
+
+  async function act(action?: { path: string; body: object }) {
+    setBusy(true);
+    setError('');
+    try {
+      if (action) await request<SampleLoanRequest>(apiBase, action.path, token, action.body);
+      setOverview(await request<SampleLoanOverview>(apiBase, route, token));
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createDraft() {
+    const principal = Number(amount);
+    if (!/^\d+$/.test(amount.trim()) || !Number.isSafeInteger(principal) || principal < 500_000 || principal % 1_000 !== 0) {
+      setError('Nhập số tiền từ 500.000 tVND và theo bước 1.000 tVND.');
+      return;
+    }
+    const fields = { principal, termMonths: Number(term), purpose };
+    const key = JSON.stringify(fields);
+    if (pendingDraft.current?.terms !== key) pendingDraft.current = { terms: key, id: crypto.randomUUID() };
+    setBusy(true);
+    setError('');
+    try {
+      await request<SampleLoanRequest>(apiBase, route, token, { ...fields, clientRequestId: pendingDraft.current.id });
+      setOverview(await request<SampleLoanOverview>(apiBase, route, token));
+      pendingDraft.current = null;
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="sample-loans" aria-label="Yêu cầu vay mẫu">
+      <h4>Đăng yêu cầu vay mẫu</h4>
+      <p>Thao tác mô phỏng trên SQLite. Thời hạn hiển thị theo giờ Việt Nam.</p>
+      {error && <p role="alert" className="pill pill-err">{error}</p>}
+      <button type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
+      {overview?.canPublish ? (
+        <form onSubmit={(event) => { event.preventDefault(); void createDraft(); }}>
+          <label>Số tiền vay mẫu (tVND)<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <label>Kỳ hạn vay mẫu
+            <select value={term} onChange={(e) => setTerm(e.target.value)}>
+              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} tháng</option>)}
+            </select>
+          </label>
+          <label>Mục đích vay mẫu
+            <select value={purpose} onChange={(e) => setPurpose(e.target.value as SampleLoanPurpose)}>
+              {sampleLoanPurposes.map((key) => <option key={key} value={key}>{purposeLabels[key]}</option>)}
+            </select>
+          </label>
+          <button type="submit" disabled={busy}>Lưu bản nháp</button>
+        </form>
+      ) : overview && <p>Hồ sơ này chưa có chứng nhận mẫu còn hạn để đăng vay.</p>}
+      {overview?.mine.map((item) => (
+        <article key={item.id} className="note">
+          <Details item={item} />
+          {item.status === 'DRAFT' && overview.canPublish && (
+            <>
+              <label className="sample-loan-confirm">
+                <input type="checkbox" checked={confirmed.includes(item.id)} onChange={(event) =>
+                  setConfirmed((ids) => event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
+                }/>
+                Tôi đồng ý điều khoản trên
+              </label>
+              <button type="button" disabled={busy || !confirmed.includes(item.id)} onClick={() => void act({
+                path: `${route}/${item.id}/publish`, body: { expectedVersion: item.version, confirmTerms: true },
+              })}>Đăng yêu cầu</button>
+            </>
+          )}
+          {(item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED') && (
+            <button type="button" disabled={busy} onClick={() => void act({
+              path: `${route}/${item.id}/cancel`, body: { expectedVersion: item.version },
+            })}>Hủy yêu cầu</button>
+          )}
+        </article>
+      ))}
+      {overview && <h4>Yêu cầu đã đăng</h4>}
+      {overview?.marketplace.length === 0 && <p>Chưa có yêu cầu nào.</p>}
+      {overview?.marketplace.map((item) => (
+        <article key={item.id} className="note">
+          <p>{item.borrower}</p>
+          <Details item={item} />
+          {item.status === 'OPEN_FOR_FUNDING' && !item.belongsToMyIdentity && (
+            <button type="button" disabled={busy} onClick={() => void act({
+              path: `${route}/${item.id}/reserve`, body: { expectedVersion: item.version },
+            })}>Giữ chỗ</button>
+          )}
+        </article>
+      ))}
+    </section>
+  );
+}

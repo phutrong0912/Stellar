@@ -35,6 +35,8 @@ model SampleIntakeCase {
   updatedAt               DateTime               @updatedAt
   documents               SampleIntakeDocument[]
   events                  SampleIntakeEvent[]
+  loanRequests            SampleLoanRequest[] @relation("BorrowerRequests")
+  reservations           SampleLoanRequest[] @relation("LenderReservations")
 }
 
 model SampleIntakeDocument {
@@ -62,4 +64,28 @@ model SampleIntakeEvent {
   intakeCase SampleIntakeCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
 
   @@unique([caseId, version])
+}
+
+model SampleLoanRequest {
+  id                    String           @id @default(uuid())
+  borrowerCaseId        String
+  clientRequestId       String
+  activeBorrowerKey     String?          @unique
+  status                String           @default("DRAFT")
+  version               Int              @default(1)
+  purpose               String
+  principal             Int
+  termMonths            Int
+  annualRateBps         Int
+  publishedAt           DateTime?
+  fundingDeadline       DateTime?
+  reservedByCaseId      String?
+  reservedAt            DateTime?
+  reservationDeadline   DateTime?
+  createdAt             DateTime         @default(now())
+  borrower              SampleIntakeCase @relation("BorrowerRequests", fields: [borrowerCaseId], references: [id])
+  reservedBy            SampleIntakeCase? @relation("LenderReservations", fields: [reservedByCaseId], references: [id])
+
+  @@unique([borrowerCaseId, clientRequestId])
+  @@index([status, fundingDeadline])
 }

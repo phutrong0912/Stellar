@@ -45,6 +45,12 @@ Lịch trả góp dùng dư nợ giảm dần, lãi tháng bằng lãi năm chia
 
 Hạn mức và tiền yêu cầu vay làm tròn xuống hàng nghìn, với ngưỡng tối thiểu 500.000 tVND. Điểm chi tiết dùng chung cho ba nhóm sau khi dữ liệu từng nhóm được chuẩn hóa. Lịch sử không tồn tại và nghĩa vụ có tồn tại nhưng thiếu dữ liệu là hai trạng thái khác nhau. Tỷ lệ xác minh nguồn thu chỉ nhận kết quả đã cung cấp, ví dụ 100% trong ca mẫu. Khi thiếu tỷ lệ hoặc tỷ lệ dưới 80%, điểm tổng và hạng để trống. Cách xác định tử số và mẫu số vẫn chờ Fintech. Mô phỏng lấy hạng cho phép thử bảng hạn mức độc lập với quyết định đăng khoản vay.
 
+### Đăng yêu cầu và giữ chỗ mẫu
+
+Theo mục 3–5 của PDF phản hồi Fintech, khóa một yêu cầu khi đăng thành công theo định danh người vay. Lượt giữ chỗ hết hạn ở mốc sớm hơn giữa lúc giữ chỗ +30 phút và lúc đăng +72 giờ. Nếu chỉ hết hạn giữ chỗ, yêu cầu trở lại chờ cấp vốn. Nếu hết hạn cấp vốn, giải phóng giới hạn một yêu cầu. SQLite quản lý cập nhật trạng thái và ngăn hai người giữ cùng một yêu cầu.
+
+Luồng hiện dùng `applicantId` của hồ sơ giả lập như định danh KYC và phiên mẫu để xác nhận điều khoản. An và Bình lấy hạng từ các ca PDF có tỷ lệ xác minh 100%; Chi chưa có tỷ lệ tương ứng để đăng. Chứng nhận giả lập tính từ lúc hồ sơ mẫu được xác minh và hiệu lực 30 ngày. Dữ liệu nợ định kỳ của hai ca đã biết có cùng mức trong các kỳ mô phỏng. Không chuyển các giả định này sang hồ sơ thật hoặc thao tác Stellar.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).
