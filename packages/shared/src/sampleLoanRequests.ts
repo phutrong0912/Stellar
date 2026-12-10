@@ -1,8 +1,8 @@
 import type { TestLoanGrade } from './testLoanQuote.js';
 
-export type SampleLoanStatus = 'DRAFT' | 'OPEN_FOR_FUNDING' | 'RESERVED' | 'FUNDED' | 'DISBURSED' | 'REFUND_PENDING' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
+export type SampleLoanStatus = 'DRAFT' | 'OPEN_FOR_FUNDING' | 'RESERVED' | 'FUNDED' | 'DISBURSED' | 'SETTLED' | 'REFUND_PENDING' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
 
-export const testnetEscrowActions = ['FUND', 'DISBURSE', 'CANCEL', 'REFUND'] as const;
+export const testnetEscrowActions = ['FUND', 'DISBURSE', 'CANCEL', 'REFUND', 'REPAY'] as const;
 export type TestnetEscrowAction = typeof testnetEscrowActions[number];
 
 export interface TestnetEscrowDeployment {
@@ -36,6 +36,15 @@ export interface SampleLoanRequest {
     acceptUntil: string | null;
     disbursedAt: string | null;
     refundedAt: string | null;
+    settledAt: string | null;
+    installments: {
+      number: number;
+      principal: number;
+      interest: number;
+      dueDate: string | null;
+      paidAt: string | null;
+      transactionHash: string | null;
+    }[];
     fundHash: string | null;
     disburseHash: string | null;
     refundHash: string | null;

@@ -58,6 +58,8 @@ Chế độ `MOCK` vẫn dùng để thử luồng cục bộ. Bật `SETTLEMENT
 
 Mỗi bên kết nối ví Testnet riêng có XLM thử để trả phí và trustline TVND đúng nhà phát hành. Người cho vay cần đủ TVND và người vay cần đủ hạn mức của trustline để nhận. Sau khi người cho vay giữ chỗ, dùng **Ký ví cấp vốn vào Escrow**. Khi Stellar xác nhận, người vay tải lại và chọn **Ký ví nhận tiền giải ngân**. Trạng thái cuối và liên kết giao dịch xuất hiện sau khi API đối soát Testnet. Người vay có 24 giờ để ký nhận. Khi hết hạn, tiền trở về ví cấp vốn qua thao tác hoàn vốn của hợp đồng.
 
+Để thử trả nợ, dùng hợp đồng `p2p-escrow-v2` và tạo khoản vay mới. Sau giải ngân, màn hình **Lịch trả gốc và lãi** hiển thị số tiền từng kỳ. Người vay chuẩn bị thêm TVND thử để trả phần lãi cùng phí mạng bằng XLM thử. Chọn **Ký ví trả kỳ** cho kỳ tiếp theo và đợi Stellar xác nhận. Có thể trả các kỳ liên tiếp để chạy demo. Số tiền gốc/lãi từng kỳ đã chốt vẫn giữ nguyên. Cả hai bên thấy **Đã tất toán** sau kỳ cuối.
+
 ## 2. Bản đồ dự án (Dành cho cả nhóm Fintech và IT)
 
 ```text

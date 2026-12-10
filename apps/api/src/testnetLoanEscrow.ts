@@ -9,7 +9,8 @@ export const chainPrepareInput = z.object({
   action: z.enum(testnetEscrowActions),
   expectedVersion: z.number().int().positive(),
   confirmTerms: z.literal(true).optional(),
-}).strict();
+  installment: z.number().int().min(1).max(6).optional(),
+}).strict().refine((input) => (input.action === 'REPAY') === (input.installment !== undefined));
 
 export const chainSubmitInput = z.object({
   action: z.enum(testnetEscrowActions),
@@ -23,7 +24,7 @@ export interface EscrowActor {
 }
 
 const signerRole: Record<TestnetEscrowAction, PublicAccountRole> = {
-  FUND: 'LENDER', DISBURSE: 'BORROWER', CANCEL: 'BORROWER', REFUND: 'LENDER',
+  FUND: 'LENDER', DISBURSE: 'BORROWER', CANCEL: 'BORROWER', REFUND: 'LENDER', REPAY: 'BORROWER',
 };
 
 function wallet(actor: EscrowActor, action: TestnetEscrowAction) {
@@ -32,6 +33,7 @@ function wallet(actor: EscrowActor, action: TestnetEscrowAction) {
 }
 
 const checkedBorrower = { include: { account: { select: { walletAddress: true } } } } as const;
+export const escrowInstallments = { orderBy: { number: 'asc' } } as const;
 
 export class TestnetLoanEscrow {
   constructor(private readonly db: PrismaClient, private readonly rpc: TestnetEscrowRpc) {}
@@ -45,15 +47,17 @@ export class TestnetLoanEscrow {
     return {
       loanKey: record.loanKey, offerHash: record.offerHash, principal,
       borrowerAddress: record.borrowerAddress, lenderAddress: record.lenderAddress,
+      installments: record.installments,
     };
   }
 
   async reconcileFor(caseId: string) {
     const loans = await this.db.testnetEscrow.findMany({
       where: {
+        contractId: this.deployment.contractId,
         OR: [{ lenderCaseId: caseId }, { request: { borrowerCaseId: caseId } }],
         AND: [{ OR: [
-          { request: { status: { in: ['RESERVED', 'FUNDED', 'REFUND_PENDING'] } } },
+          { request: { status: { in: ['RESERVED', 'FUNDED', 'DISBURSED', 'REFUND_PENDING'] } } },
           { pendingHash: { not: null }, pendingUntil: { gt: new Date(Date.now() - 600_000) } },
         ] }],
       },
@@ -65,9 +69,9 @@ export class TestnetLoanEscrow {
 
   async reconcile(requestId: string) {
     const active = await this.db.testnetEscrow.findUnique({
-      where: { requestId }, include: { request: true },
+      where: { requestId }, include: { request: true, installments: escrowInstallments },
     });
-    if (!active || ((active.disbursedAt || active.refundedAt) && !active.pendingHash)) return;
+    if (!active || ((active.settledAt || active.refundedAt) && !active.pendingHash)) return;
     const { time, snapshot } = await this.rpc.inspect(this.terms(active, active.request.principal));
     if (!snapshot) {
       if (active.fundedAt) return fail(502, 'Chưa truy xuất được khoản vốn đã xác nhận trên Testnet.');
@@ -77,21 +81,25 @@ export class TestnetLoanEscrow {
       return;
     }
 
-    const { phase, fundedAt, acceptUntil, settledAt } = snapshot;
-    const status = phase === 'Disbursed' ? 'DISBURSED' : phase === 'Refunded' ? 'REFUNDED'
-      : time >= acceptUntil ? 'REFUND_PENDING' : 'FUNDED';
+    const { phase, fundedAt, acceptUntil, disbursedAt, settledAt, paidAt } = snapshot;
+    const status = phase === 'Settled' ? 'SETTLED' : phase === 'Disbursed' ? 'DISBURSED'
+      : phase === 'Refunded' ? 'REFUNDED' : time >= acceptUntil ? 'REFUND_PENDING' : 'FUNDED';
     if (active.request.status === 'REFUND_PENDING' && status === 'FUNDED') return;
-    const actionMatches = active.pendingAction === 'FUND' || (status === 'DISBURSED' && active.pendingAction === 'DISBURSE')
-      || (status === 'REFUNDED' && (active.pendingAction === 'CANCEL' || active.pendingAction === 'REFUND'));
+    const alreadyPaid = active.installments.filter((entry) => entry.paidAt).length;
+    if (paidAt.length < alreadyPaid) return;
+    const pendingPayment = active.pendingAction === 'REPAY' ? active.pendingInstallment : null;
+    const actionMatches = active.pendingAction === 'FUND' || (Boolean(disbursedAt) && active.pendingAction === 'DISBURSE')
+      || (status === 'REFUNDED' && (active.pendingAction === 'CANCEL' || active.pendingAction === 'REFUND'))
+      || Boolean(pendingPayment && pendingPayment <= paidAt.length);
     const confirmed = actionMatches && active.pendingHash ? await this.rpc.confirmed(active.pendingHash).catch(() => false) : false;
     const hash = confirmed ? active.pendingHash : null;
-    if (active.request.status === status && !hash) return;
+    if (active.request.status === status && paidAt.length === alreadyPaid && !hash) return;
     await this.db.$transaction(async (tx) => {
       const updated = await tx.sampleLoanRequest.updateMany({
         where: { id: requestId, version: active.request.version, escrow: { loanKey: active.loanKey } },
         data: {
           status, reservedByCaseId: null, reservedAt: null, reservationDeadline: null,
-          ...(status === 'REFUNDED' ? { activeBorrowerKey: null } : {}),
+          ...(status === 'REFUNDED' || status === 'SETTLED' ? { activeBorrowerKey: null } : {}),
           version: { increment: 1 },
         },
       });
@@ -100,17 +108,28 @@ export class TestnetLoanEscrow {
         where: { requestId },
         data: {
           fundedAt, acceptUntil,
-          disbursedAt: status === 'DISBURSED' ? settledAt : null,
+          disbursedAt,
           refundedAt: status === 'REFUNDED' ? settledAt : null,
+          settledAt: status === 'SETTLED' ? settledAt : null,
           fundHash: active.fundHash ?? (active.pendingAction === 'FUND' ? hash : null),
-          disburseHash: status === 'DISBURSED' && active.pendingAction === 'DISBURSE' ? hash : active.disburseHash,
+          disburseHash: disbursedAt && active.pendingAction === 'DISBURSE' ? hash ?? active.disburseHash : active.disburseHash,
           refundHash: status === 'REFUNDED' && (active.pendingAction === 'REFUND' || active.pendingAction === 'CANCEL') ? hash : active.refundHash,
         },
       });
+      for (const [index, paid] of paidAt.entries()) {
+        const installment = active.installments[index]!;
+        const txHash = installment.number === pendingPayment ? hash : null;
+        if (!installment.paidAt || (txHash && !installment.transactionHash)) {
+          await tx.testnetInstallment.update({
+            where: { requestId_number: { requestId, number: installment.number } },
+            data: { paidAt: paid, ...(txHash ? { transactionHash: txHash } : {}) },
+          });
+        }
+      }
       if (hash) {
         await tx.testnetEscrow.updateMany({
           where: { requestId, pendingHash: hash },
-          data: { pendingHash: null, pendingAction: null, pendingUntil: null },
+          data: { pendingHash: null, pendingAction: null, pendingUntil: null, pendingInstallment: null },
         });
       }
     });
@@ -126,12 +145,12 @@ export class TestnetLoanEscrow {
       principal: number;
       termMonths: number;
       annualRateBps: number;
-    }) => void,
+    }) => EscrowTerms['installments'],
   ) {
     const source = wallet(actor, input.action);
     await this.reconcile(requestId);
     const row = await this.db.sampleLoanRequest.findUnique({
-      where: { id: requestId }, include: { escrow: true, borrower: checkedBorrower },
+      where: { id: requestId }, include: { escrow: { include: { installments: escrowInstallments } }, borrower: checkedBorrower },
     });
     if (!row || row.settlementMode !== 'TESTNET') return fail(404, 'Không tìm thấy khoản vay Stellar Testnet.');
     if (row.version !== input.expectedVersion) return fail(409, 'Trạng thái vừa thay đổi. Hãy tải lại yêu cầu vay.');
@@ -147,7 +166,7 @@ export class TestnetLoanEscrow {
       if (end <= now) return fail(409, 'Thời hạn giữ chỗ đã hết.');
       const borrowerAddress = row.borrower.account?.walletAddress;
       if (!borrowerAddress || borrowerAddress === source) return fail(409, 'Cần hai ví Stellar khác nhau đã xác minh.');
-      checkEligibility(row);
+      const schedule = checkEligibility(row);
       if (!escrow) {
         const next = {
           loanKey: randomBytes(16).toString('hex'), contractId: this.deployment.contractId,
@@ -161,7 +180,12 @@ export class TestnetLoanEscrow {
           if (!reservation || !reservation.reservationDeadline || reservation.reservationDeadline <= new Date()) {
             return fail(409, 'Giữ chỗ vừa thay đổi. Hãy tải lại.');
           }
-          return tx.testnetEscrow.upsert({ where: { requestId }, update: {}, create: { requestId, ...next } });
+          return tx.testnetEscrow.upsert({
+            where: { requestId }, update: {}, include: { installments: escrowInstallments },
+            create: {
+              requestId, ...next, installments: { create: schedule.map((item, index) => ({ ...item, number: index + 1 })) },
+            },
+          });
         });
       }
       if (escrow.lenderCaseId !== actor.id || escrow.lenderAddress !== source) return fail(403, 'Yêu cầu đang giữ chỗ cho ví khác.');
@@ -173,8 +197,14 @@ export class TestnetLoanEscrow {
         if (row.status !== 'REFUND_PENDING') return fail(409, 'Khoản vay chưa đến hạn hoàn vốn.');
       } else {
         if (actor.id !== row.borrowerCaseId || source !== escrow.borrowerAddress) return fail(403, 'Chỉ ví người vay đã liên kết mới có thể ký.');
-        if (row.status !== 'FUNDED') return fail(409, 'Khoản vay đã xử lý hoặc đã đến hạn hoàn vốn.');
-        if (input.action === 'DISBURSE') {
+        if (input.action === 'REPAY') {
+          if (row.status !== 'DISBURSED') return fail(409, 'Chỉ thanh toán khi khoản vay đang trả nợ.');
+          if (!input.confirmTerms) return fail(400, 'Hãy xác nhận số tiền kỳ trả trước khi ký.');
+          const next = escrow.installments.find((item) => !item.paidAt);
+          if (!next || input.installment !== next.number) return fail(409, 'Chỉ có thể ký trả kỳ chưa thanh toán tiếp theo.');
+        } else if (row.status !== 'FUNDED') {
+          return fail(409, 'Khoản vay đã xử lý hoặc đã đến hạn hoàn vốn.');
+        } else if (input.action === 'DISBURSE') {
           checkEligibility(row);
           if (!input.confirmTerms) return fail(400, 'Hãy xác nhận nhận vốn trước khi ký.');
           end = escrow.acceptUntil;
@@ -184,10 +214,13 @@ export class TestnetLoanEscrow {
 
     const until = new Date(Math.min(now.getTime() + 120_000, end?.getTime() ?? Number.POSITIVE_INFINITY));
     const terms = this.terms(escrow, row.principal);
-    const prepared = await this.rpc.prepare(input.action, source, terms, until);
+    const prepared = await this.rpc.prepare(input.action, source, terms, until, input.installment);
     const saved = await this.db.testnetEscrow.updateMany({
       where: { requestId, loanKey: escrow.loanKey, request: { version: row.version } },
-      data: { pendingAction: input.action, pendingHash: prepared.hash, pendingUntil: until },
+      data: {
+        pendingAction: input.action, pendingHash: prepared.hash, pendingUntil: until,
+        pendingInstallment: input.action === 'REPAY' ? input.installment : null,
+      },
     });
     if (!saved.count) return fail(409, 'Khoản vay vừa thay đổi. Hãy tải lại.');
     return { ...prepared, address: source, expiresAt: until.toISOString() };

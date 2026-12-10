@@ -122,7 +122,7 @@ export function App() {
               <li><a href="#vi" aria-current={!account.walletAddress ? 'step' : undefined}>Kết nối ví</a></li>
               <li><a href="#ho-so" aria-current={account.walletAddress && (!borrowerCase || borrowerCase.status === 'DRAFT' || borrowerCase.status === 'NEEDS_INFO') ? 'step' : undefined}>Nộp hồ sơ</a></li>
               <li><a href="#ket-qua" aria-current={account.walletAddress && borrowerCase?.status === 'SUBMITTED' ? 'step' : undefined}>Xem kết quả</a></li>
-              <li><a href="#yeu-cau-vay" aria-current={account.walletAddress && borrowerCase?.status === 'VERIFIED' ? 'step' : undefined}>Đăng yêu cầu vay</a></li>
+              <li><a href="#yeu-cau-vay" aria-current={account.walletAddress && borrowerCase?.status === 'VERIFIED' ? 'step' : undefined}>Khoản vay và trả nợ</a></li>
             </ol>
           </nav>
           <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress}
@@ -147,7 +147,7 @@ export function App() {
       )}
       {account && account.role !== 'REVIEWER' && (
         <section className="card sample-intake" id="yeu-cau-vay" tabIndex={-1} aria-labelledby="loan-workspace-title">
-          <h2 id="loan-workspace-title">{account.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Yêu cầu vay'}</h2>
+          <h2 id="loan-workspace-title">{account.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Khoản vay và trả nợ'}</h2>
           {account.role === 'LENDER' || (account.walletAddress && borrowerCase?.status === 'VERIFIED') ? (
             <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} applicantId={borrowerCase?.applicantId} />
           ) : (

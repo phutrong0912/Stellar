@@ -2,11 +2,20 @@
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, token, xdr::ToXdr, Address,
-    BytesN, Env, String, Symbol,
+    BytesN, Env, String, Symbol, Vec,
 };
 
 const ACCEPT_WINDOW: u64 = 86_400;
-const KEEP_ALIVE: u32 = 120_960;
+// Retain the contract and its loans across the six-month schedule.
+const KEEP_ALIVE: u32 = 4_000_000;
+const MAX_INSTALLMENTS: u32 = 6;
+
+#[contracttype]
+#[derive(Clone)]
+pub struct Installment {
+    pub principal: i128,
+    pub interest: i128,
+}
 
 #[contracttype]
 #[derive(Clone)]
@@ -15,6 +24,7 @@ pub struct Terms {
     pub lender: Address,
     pub principal: i128,
     pub offer_hash: BytesN<32>,
+    pub installments: Vec<Installment>,
 }
 
 #[contracttype]
@@ -23,6 +33,7 @@ pub enum Phase {
     Funded,
     Disbursed,
     Refunded,
+    Settled,
 }
 
 #[contracttype]
@@ -32,6 +43,8 @@ pub struct Loan {
     pub phase: Phase,
     pub funded_at: u64,
     pub accept_until: u64,
+    pub disbursed_at: u64,
+    pub paid_at: Vec<u64>,
     pub settled_at: u64,
 }
 
@@ -54,6 +67,8 @@ pub enum Error {
     AcceptWindowClosed = 6,
     RefundTooEarly = 7,
     TimeOverflow = 8,
+    InvalidInstallment = 9,
+    AmountOverflow = 10,
 }
 
 #[contract]
@@ -80,7 +95,7 @@ fn verify_permit(
     }
     let registrar: BytesN<32> = env.storage().instance().get(&Key::Registrar).unwrap();
     let payload = (
-        symbol_short!("p2p_v1"),
+        symbol_short!("p2p_v2"),
         env.current_contract_address(),
         action,
         loan_id.clone(),
@@ -93,13 +108,13 @@ fn verify_permit(
     Ok(())
 }
 
-fn load_funded(env: &Env, key: &Key) -> Result<Loan, Error> {
+fn load_phase(env: &Env, key: &Key, phase: Phase) -> Result<Loan, Error> {
     let loan: Loan = env
         .storage()
         .persistent()
         .get(key)
         .ok_or(Error::MissingLoan)?;
-    if loan.phase != Phase::Funded {
+    if loan.phase != phase {
         return Err(Error::WrongPhase);
     }
     Ok(loan)
@@ -108,7 +123,11 @@ fn load_funded(env: &Env, key: &Key) -> Result<Loan, Error> {
 fn finish(env: &Env, key: &Key, mut loan: Loan, phase: Phase, recipient: &Address) -> Loan {
     let asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
     loan.phase = phase;
-    loan.settled_at = env.ledger().timestamp();
+    if phase == Phase::Disbursed {
+        loan.disbursed_at = env.ledger().timestamp();
+    } else {
+        loan.settled_at = env.ledger().timestamp();
+    }
     env.storage().persistent().set(key, &loan);
     keep_alive(env, key);
     token::Client::new(env, &asset).transfer(
@@ -117,6 +136,36 @@ fn finish(env: &Env, key: &Key, mut loan: Loan, phase: Phase, recipient: &Addres
         &loan.terms.principal,
     );
     loan
+}
+
+fn validate_terms(terms: &Terms) -> Result<(), Error> {
+    if terms.principal <= 0
+        || terms.borrower == terms.lender
+        || terms.installments.is_empty()
+        || terms.installments.len() > MAX_INSTALLMENTS
+    {
+        return Err(Error::InvalidTerms);
+    }
+    let mut principal = 0_i128;
+    let mut interest = 0_i128;
+    for installment in terms.installments.iter() {
+        if installment.principal <= 0 || installment.interest < 0 {
+            return Err(Error::InvalidTerms);
+        }
+        principal = principal
+            .checked_add(installment.principal)
+            .ok_or(Error::AmountOverflow)?;
+        interest = interest
+            .checked_add(installment.interest)
+            .ok_or(Error::AmountOverflow)?;
+    }
+    if principal != terms.principal {
+        return Err(Error::InvalidTerms);
+    }
+    principal
+        .checked_add(interest)
+        .ok_or(Error::AmountOverflow)?;
+    Ok(())
 }
 
 #[contractimpl]
@@ -129,7 +178,7 @@ impl LoanEscrowContract {
     }
 
     pub fn version(env: Env) -> String {
-        String::from_str(&env, "p2p-escrow-v1")
+        String::from_str(&env, "p2p-escrow-v2")
     }
 
     pub fn settings(env: Env) -> (BytesN<32>, Address) {
@@ -157,9 +206,7 @@ impl LoanEscrowContract {
         if env.storage().persistent().has(&key) {
             return Err(Error::AlreadyFunded);
         }
-        if terms.principal <= 0 || terms.borrower == terms.lender {
-            return Err(Error::InvalidTerms);
-        }
+        validate_terms(&terms)?;
         verify_permit(
             &env,
             symbol_short!("fund"),
@@ -176,6 +223,8 @@ impl LoanEscrowContract {
             phase: Phase::Funded,
             funded_at: now,
             accept_until: now.checked_add(ACCEPT_WINDOW).ok_or(Error::TimeOverflow)?,
+            disbursed_at: 0,
+            paid_at: Vec::new(&env),
             settled_at: 0,
         };
         env.storage().persistent().set(&key, &loan);
@@ -195,7 +244,7 @@ impl LoanEscrowContract {
         signature: BytesN<64>,
     ) -> Result<Loan, Error> {
         let key = Key::Loan(loan_id.clone());
-        let loan = load_funded(&env, &key)?;
+        let loan = load_phase(&env, &key, Phase::Funded)?;
         if env.ledger().timestamp() >= loan.accept_until {
             return Err(Error::AcceptWindowClosed);
         }
@@ -214,7 +263,7 @@ impl LoanEscrowContract {
 
     pub fn cancel(env: Env, loan_id: BytesN<16>) -> Result<Loan, Error> {
         let key = Key::Loan(loan_id);
-        let loan = load_funded(&env, &key)?;
+        let loan = load_phase(&env, &key, Phase::Funded)?;
         loan.terms.borrower.require_auth();
         let lender = loan.terms.lender.clone();
         Ok(finish(&env, &key, loan, Phase::Refunded, &lender))
@@ -222,12 +271,42 @@ impl LoanEscrowContract {
 
     pub fn refund(env: Env, loan_id: BytesN<16>) -> Result<Loan, Error> {
         let key = Key::Loan(loan_id);
-        let loan = load_funded(&env, &key)?;
+        let loan = load_phase(&env, &key, Phase::Funded)?;
         if env.ledger().timestamp() < loan.accept_until {
             return Err(Error::RefundTooEarly);
         }
         let lender = loan.terms.lender.clone();
         Ok(finish(&env, &key, loan, Phase::Refunded, &lender))
+    }
+
+    pub fn repay(env: Env, loan_id: BytesN<16>, installment: u32) -> Result<Loan, Error> {
+        let key = Key::Loan(loan_id);
+        let mut loan = load_phase(&env, &key, Phase::Disbursed)?;
+        let index = loan.paid_at.len();
+        if installment != index + 1 {
+            return Err(Error::InvalidInstallment);
+        }
+        let due = loan
+            .terms
+            .installments
+            .get(index)
+            .ok_or(Error::InvalidInstallment)?;
+        let total = due
+            .principal
+            .checked_add(due.interest)
+            .ok_or(Error::AmountOverflow)?;
+        loan.terms.borrower.require_auth();
+        let now = env.ledger().timestamp();
+        loan.paid_at.push_back(now);
+        if loan.paid_at.len() == loan.terms.installments.len() {
+            loan.phase = Phase::Settled;
+            loan.settled_at = now;
+        }
+        let asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
+        env.storage().persistent().set(&key, &loan);
+        keep_alive(&env, &key);
+        token::Client::new(&env, &asset).transfer(&loan.terms.borrower, &loan.terms.lender, &total);
+        Ok(loan)
     }
 }
 

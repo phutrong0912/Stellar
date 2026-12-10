@@ -2,13 +2,13 @@ import { Router, type Request } from 'express';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import {
-  quoteTestLoan, sampleLoanPurposes,
+  installmentDate, quoteTestLoan, sampleLoanPurposes,
   SAMPLE_FUNDING_WINDOW_MS, SAMPLE_RESERVATION_WINDOW_MS,
   SAMPLE_CONFIRMATION_WINDOW_MS, SAMPLE_WALLET_OPENING_BALANCE,
   type PublicAccountRole, type SampleLoanPreview, type SampleLoanOverview, type SampleLoanRequest, type SampleLoanStatus, type SampleLoanPurpose,
 } from '@stellar-p2p/shared';
 import { endpoint, fail } from './sampleRouteSupport.js';
-import { chainPrepareInput, chainSubmitInput, type TestnetLoanEscrow } from './testnetLoanEscrow.js';
+import { chainPrepareInput, chainSubmitInput, escrowInstallments, type TestnetLoanEscrow } from './testnetLoanEscrow.js';
 import { evaluatedProfile } from './sampleProfiles.js';
 
 type Actor = {
@@ -30,7 +30,7 @@ const versionInput = z.object({ expectedVersion: z.number().int().positive() });
 const includeDetails = {
   borrower: { select: { name: true, applicantId: true, accountId: true, assessmentPolicy: true } },
   funding: true,
-  escrow: true,
+  escrow: { include: { installments: escrowInstallments } },
 } as const;
 type StoredRequest = Prisma.SampleLoanRequestGetPayload<{ include: typeof includeDetails }>;
 type DraftTerms = Pick<z.infer<typeof draftInput>, 'principal' | 'termMonths'>;
@@ -67,6 +67,9 @@ function sameIdentity(record: StoredRequest, actor: Actor): boolean {
 
 function serialize(record: StoredRequest, actor: Actor): SampleLoanRequest {
   const profile = evaluatedProfile(record.borrower.applicantId, record.termMonths, record.borrower.assessmentPolicy);
+  const disbursedOn = record.escrow?.disbursedAt
+    ? new Date(record.escrow.disbursedAt.getTime() + 7 * 60 * 60 * 1_000)
+    : null;
   return {
     id: record.id, version: record.version, borrower: record.borrower.name,
     status: record.status as SampleLoanStatus, purpose: record.purpose as SampleLoanPurpose,
@@ -78,8 +81,14 @@ function serialize(record: StoredRequest, actor: Actor): SampleLoanRequest {
       acceptUntil: record.escrow.acceptUntil?.toISOString() ?? null,
       disbursedAt: record.escrow.disbursedAt?.toISOString() ?? null,
       refundedAt: record.escrow.refundedAt?.toISOString() ?? null,
+      settledAt: record.escrow.settledAt?.toISOString() ?? null,
+      installments: record.escrow.installments.map((item) => ({
+        number: item.number, principal: item.principal, interest: item.interest,
+        dueDate: disbursedOn ? installmentDate(disbursedOn, item.number) : null,
+        paidAt: item.paidAt?.toISOString() ?? null, transactionHash: item.transactionHash,
+      })),
       fundHash: record.escrow.fundHash, disburseHash: record.escrow.disburseHash, refundHash: record.escrow.refundHash,
-      needsReconciliation: !record.escrow.disbursedAt && !record.escrow.refundedAt &&
+      needsReconciliation: !record.escrow.settledAt && !record.escrow.refundedAt &&
         Boolean(record.escrow.pendingHash && record.escrow.pendingUntil && record.escrow.pendingUntil.getTime() > Date.now()),
     } : null,
     assessment: profile ? { score: profile.assessment.score, grade: profile.assessment.grade } : null,
@@ -285,9 +294,12 @@ export function sampleLoanRequestsRouter(
     const now = clock();
     const result = await escrow.prepare(requestId(req), { ...actor, walletAddress: actor.walletAddress ?? null },
       chainPrepareInput.parse(req.body), now, (request) => {
-        if (request.borrower.status !== 'VERIFIED' || validateTerms(request.borrower, request, now) !== request.annualRateBps) {
-          fail(409, 'Hồ sơ hoặc điều khoản vay chưa đủ điều kiện tại thời điểm kiểm tra.');
+        if (request.borrower.status !== 'VERIFIED') return fail(409, 'Hồ sơ vay chưa đủ điều kiện.');
+        const quote = previewTerms(request.borrower, request, now);
+        if (quote.annualRateBps !== request.annualRateBps || !quote.schedule) {
+          return fail(409, 'Điều khoản vay chưa đủ điều kiện tại thời điểm kiểm tra.');
         }
+        return quote.schedule.rows.map(({ principal, interest }) => ({ principal: Number(principal), interest: Number(interest) }));
       });
     res.json(result);
   }));

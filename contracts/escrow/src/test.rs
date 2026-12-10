@@ -24,7 +24,8 @@ impl Fixture {
         let registrar = BytesN::from_array(&env, signer.verifying_key().as_bytes());
         let lender = Address::generate(&env);
         let borrower = Address::generate(&env);
-        let token = env.register_stellar_asset_contract_v2(Address::generate(&env));
+        let asset_admin = Address::generate(&env);
+        let token = env.register_stellar_asset_contract_v2(asset_admin.clone());
         let asset = token.address();
         token::StellarAssetClient::new(&env, &asset).mint(&lender, &70);
         let contract = env.register(LoanEscrowContract, (&registrar, &asset));
@@ -33,6 +34,17 @@ impl Fixture {
             lender,
             principal: 50,
             offer_hash: BytesN::from_array(&env, &[9; 32]),
+            installments: soroban_sdk::vec![
+                &env,
+                Installment {
+                    principal: 24,
+                    interest: 3
+                },
+                Installment {
+                    principal: 26,
+                    interest: 1
+                },
+            ],
         };
         let id = BytesN::from_array(&env, &[3; 16]);
         Self {
@@ -51,7 +63,7 @@ impl Fixture {
 
     fn permit(&self, action: Symbol, until: u64, terms: &Terms) -> BytesN<64> {
         let payload = (
-            symbol_short!("p2p_v1"),
+            symbol_short!("p2p_v2"),
             self.contract.clone(),
             action,
             self.id.clone(),
@@ -165,4 +177,65 @@ fn registrar_permit_alone_cannot_spend_the_lender_balance() {
         .is_err());
     assert_eq!(f.balance(&f.terms.lender), 70);
     assert_eq!(f.balance(&f.contract), 0);
+}
+
+#[test]
+fn pays_exact_installments_in_order_and_settles_only_after_full_payment() {
+    let f = Fixture::new();
+    f.fund();
+    let client = f.client();
+    assert!(matches!(
+        client.try_repay(&f.id, &1),
+        Err(Ok(Error::WrongPhase))
+    ));
+    let accept = f.permit(symbol_short!("accept"), 1_100, &f.terms);
+    let disbursed = client.accept(&f.id, &1_100, &accept);
+    assert_eq!(disbursed.disbursed_at, 1_000);
+    assert_eq!(disbursed.settled_at, 0);
+    assert!(matches!(
+        client.try_repay(&f.id, &2),
+        Err(Ok(Error::InvalidInstallment))
+    ));
+    f.env.mock_auths(&[]);
+    assert!(client.try_repay(&f.id, &1).is_err());
+    f.env.mock_all_auths();
+    f.env.ledger().set_timestamp(1_010);
+    let first = client.repay(&f.id, &1);
+    assert_eq!(first.phase, Phase::Disbursed);
+    assert_eq!(first.paid_at.get(0), Some(1_010));
+    assert_eq!(f.balance(&f.terms.lender), 47);
+    assert!(matches!(
+        client.try_repay(&f.id, &1),
+        Err(Ok(Error::InvalidInstallment))
+    ));
+    // A failed token transfer leaves the second installment unpaid.
+    assert!(client.try_repay(&f.id, &2).is_err());
+    assert_eq!(client.inspect(&f.id).0.unwrap().paid_at.len(), 1);
+    token::StellarAssetClient::new(&f.env, &f.asset).mint(&f.terms.borrower, &4);
+    f.env.ledger().set_timestamp(1_020);
+    let final_payment = client.repay(&f.id, &2);
+    assert_eq!(final_payment.phase, Phase::Settled);
+    assert_eq!(final_payment.settled_at, 1_020);
+    assert_eq!(final_payment.disbursed_at, 1_000);
+    assert_eq!(final_payment.paid_at.len(), 2);
+    assert_eq!(f.balance(&f.terms.borrower), 0);
+    assert_eq!(f.balance(&f.terms.lender), 74);
+    assert_eq!(f.balance(&f.contract), 0);
+    assert!(matches!(
+        client.try_repay(&f.id, &2),
+        Err(Ok(Error::WrongPhase))
+    ));
+}
+
+#[test]
+fn rejects_funding_if_schedule_principal_does_not_match_the_loan() {
+    let f = Fixture::new();
+    let mut invalid = f.terms.clone();
+    invalid.installments.pop_back();
+    let permit = f.permit(symbol_short!("fund"), 1_100, &invalid);
+    assert!(matches!(
+        f.client().try_fund(&f.id, &invalid, &1_100, &permit),
+        Err(Ok(Error::InvalidTerms))
+    ));
+    assert_eq!(f.balance(&f.terms.lender), 70);
 }

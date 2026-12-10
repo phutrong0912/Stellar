@@ -67,6 +67,8 @@ Mỗi định danh có số dư mẫu ban đầu 10.000.000 tVND. Phiên đã kh
 
 Thiết lập một SAC từ tài sản giả lập TVND. Ứng dụng kiểm tra lại kết quả và hạn mức của ca mẫu trước khi bên cho vay khóa vốn và trước khi bên vay ký nhận. Khóa xác thực Testnet chỉ cấp chứng thực ngắn hạn cho bộ điều khoản ghim vào hợp đồng, ví và số tiền. SBT và quy trình thẩm định sản xuất cần hoàn thiện ở giai đoạn tiếp theo. Hợp đồng chuyển toàn bộ tài sản về đúng ví đã ghim khi giải ngân hoặc hoàn vốn. SQLite chỉ ghi nhận chuyển trạng thái sau khi đọc được dữ liệu hợp đồng.
 
+Lịch trả góp trên Testnet lấy số gốc và lãi từ công thức dư nợ giảm dần đã dùng cho hồ sơ mẫu. Hợp đồng phiên bản 2 cam kết danh sách kỳ ngay khi cấp vốn. Demo cho phép trả sớm theo thứ tự và thu đúng số đã cam kết của kỳ. Điều chỉnh lãi khi trả trước, trả một phần và phí quá hạn cần chính sách riêng. Khoản trên hợp đồng phiên bản 1 tiếp tục giữ trạng thái đã ghi trên hợp đồng đó.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).

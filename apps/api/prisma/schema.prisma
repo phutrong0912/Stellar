@@ -141,16 +141,31 @@ model TestnetEscrow {
   acceptUntil     DateTime?
   disbursedAt     DateTime?
   refundedAt      DateTime?
+  settledAt       DateTime?
   fundHash        String?
   disburseHash    String?
   refundHash      String?
   pendingHash     String?
   pendingAction   String?
   pendingUntil    DateTime?
+  pendingInstallment Int?
   request         SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
   lender          SampleIntakeCase @relation(fields: [lenderCaseId], references: [id], onDelete: Restrict)
+  installments    TestnetInstallment[]
 
   @@index([lenderCaseId])
+}
+
+model TestnetInstallment {
+  requestId       String
+  number          Int
+  principal       Int
+  interest        Int
+  paidAt          DateTime?
+  transactionHash String?
+  escrow          TestnetEscrow @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
+
+  @@id([requestId, number])
 }
 
 model SampleFundingWallet {

@@ -23,7 +23,7 @@ function roundMoney(numerator: bigint, denominator: bigint): bigint {
   return (numerator + denominator / 2n) / denominator;
 }
 
-function installmentDate(start: Date, offsetMonths: number): string {
+export function installmentDate(start: Date, offsetMonths: number): string {
   const date = new Date(start);
   date.setUTCMonth(start.getUTCMonth() + offsetMonths, 1);
   const monthEnd = new Date(date);

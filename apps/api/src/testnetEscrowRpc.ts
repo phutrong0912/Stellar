@@ -11,27 +11,39 @@ export interface EscrowTerms {
   borrowerAddress: string;
   lenderAddress: string;
   principal: number;
+  installments: { principal: number; interest: number }[];
 }
 
+type LedgerPhase = 'Funded' | 'Disbursed' | 'Refunded' | 'Settled';
+
 interface LedgerLoan {
-  phase: 'Funded' | 'Disbursed' | 'Refunded';
-  terms: { borrower: string; lender: string; offer_hash: Uint8Array; principal: bigint };
+  phase: LedgerPhase | [LedgerPhase];
+  terms: {
+    borrower: string; lender: string; offer_hash: Uint8Array; principal: bigint;
+    installments: { principal: bigint; interest: bigint }[];
+  };
   funded_at: bigint;
   accept_until: bigint;
+  disbursed_at: bigint;
+  paid_at: bigint[];
   settled_at: bigint;
 }
 
 export interface EscrowSnapshot {
   time: Date;
-  phase: 'Funded' | 'Disbursed' | 'Refunded';
+  phase: LedgerPhase;
   fundedAt: Date;
   acceptUntil: Date;
+  disbursedAt: Date | null;
+  paidAt: Date[];
   settledAt: Date | null;
 }
 
 const symbol = (value: string) => nativeToScVal(value, { type: 'symbol' });
 const bytes = (value: string) => nativeToScVal(Buffer.from(value, 'hex'), { type: 'bytes' });
 const timestamp = (value: Date) => BigInt(Math.floor(value.getTime() / 1_000));
+const units = (amount: number) => BigInt(amount) * 10_000_000n;
+const ledgerDate = (value: bigint) => new Date(Number(value) * 1_000);
 
 export class TestnetEscrowRpc {
   readonly deployment: TestnetEscrowDeployment;
@@ -49,11 +61,16 @@ export class TestnetEscrowRpc {
   }
 
   private termsValue(terms: EscrowTerms): xdr.ScVal {
+    const installments = xdr.ScVal.scvVec(terms.installments.map(({ principal, interest }) => xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({ key: symbol('interest'), val: nativeToScVal(units(interest), { type: 'i128' }) }),
+      new xdr.ScMapEntry({ key: symbol('principal'), val: nativeToScVal(units(principal), { type: 'i128' }) }),
+    ])));
     return xdr.ScVal.scvMap([
       new xdr.ScMapEntry({ key: symbol('borrower'), val: nativeToScVal(terms.borrowerAddress, { type: 'address' }) }),
+      new xdr.ScMapEntry({ key: symbol('installments'), val: installments }),
       new xdr.ScMapEntry({ key: symbol('lender'), val: nativeToScVal(terms.lenderAddress, { type: 'address' }) }),
       new xdr.ScMapEntry({ key: symbol('offer_hash'), val: bytes(terms.offerHash) }),
-      new xdr.ScMapEntry({ key: symbol('principal'), val: nativeToScVal(BigInt(terms.principal) * 10_000_000n, { type: 'i128' }) }),
+      new xdr.ScMapEntry({ key: symbol('principal'), val: nativeToScVal(units(terms.principal), { type: 'i128' }) }),
     ]);
   }
 
@@ -78,7 +95,11 @@ export class TestnetEscrowRpc {
     if (this.settingsReady) return;
     const network = await this.server.getNetwork();
     if (network.passphrase !== Networks.TESTNET) return fail(503, 'RPC phải dùng Stellar Testnet.');
-    const [registrar, asset] = await this.simulate(this.contract.call('settings')) as [Uint8Array, string];
+    const [settings, version] = await Promise.all([
+      this.simulate(this.contract.call('settings')), this.simulate(this.contract.call('version')),
+    ]);
+    if (version !== 'p2p-escrow-v2') return fail(503, 'Hợp đồng Testnet này chưa hỗ trợ lịch trả từng kỳ.');
+    const [registrar, asset] = settings as [Uint8Array, string];
     if (!Buffer.from(registrar).equals(this.signer.rawPublicKey()) || asset !== this.deployment.assetContractId) {
       return fail(503, 'Cấu hình ví xác thực hoặc tài sản không khớp hợp đồng Testnet.');
     }
@@ -88,28 +109,38 @@ export class TestnetEscrowRpc {
   async inspect(terms: EscrowTerms): Promise<{ time: Date; snapshot: EscrowSnapshot | null }> {
     await this.checkDeployment();
     const [loan, closedAt] = await this.simulate(this.contract.call('inspect', bytes(terms.loanKey))) as [LedgerLoan | null, bigint];
-    const time = new Date(Number(closedAt) * 1_000);
+    const time = ledgerDate(closedAt);
     if (!loan) return { time, snapshot: null };
     const phase = Array.isArray(loan.phase) ? loan.phase[0] : loan.phase;
+    const scheduleMatches = loan.terms.installments.length === terms.installments.length &&
+      loan.terms.installments.every((entry, index) => {
+        const expected = terms.installments[index]!;
+        return entry.principal === units(expected.principal) && entry.interest === units(expected.interest);
+      });
     if (loan.terms.borrower !== terms.borrowerAddress || loan.terms.lender !== terms.lenderAddress ||
-        loan.terms.principal !== BigInt(terms.principal) * 10_000_000n ||
+        loan.terms.principal !== units(terms.principal) || !scheduleMatches ||
         !Buffer.from(loan.terms.offer_hash).equals(Buffer.from(terms.offerHash, 'hex')) ||
-        (phase !== 'Funded' && phase !== 'Disbursed' && phase !== 'Refunded')) {
+        loan.paid_at.length > terms.installments.length ||
+        (phase !== 'Funded' && phase !== 'Disbursed' && phase !== 'Refunded' && phase !== 'Settled') ||
+        (phase === 'Settled') !== (loan.paid_at.length === terms.installments.length) ||
+        ((phase === 'Disbursed' || phase === 'Settled') !== (loan.disbursed_at > 0n))) {
       return fail(502, 'Dữ liệu khoản vay trên Soroban không khớp điều khoản đã lưu.');
     }
     return {
       time,
       snapshot: {
-        time, phase, fundedAt: new Date(Number(loan.funded_at) * 1_000),
-        acceptUntil: new Date(Number(loan.accept_until) * 1_000),
-        settledAt: loan.settled_at > 0n ? new Date(Number(loan.settled_at) * 1_000) : null,
+        time, phase, fundedAt: ledgerDate(loan.funded_at),
+        acceptUntil: ledgerDate(loan.accept_until),
+        disbursedAt: loan.disbursed_at > 0n ? ledgerDate(loan.disbursed_at) : null,
+        paidAt: loan.paid_at.map(ledgerDate),
+        settledAt: loan.settled_at > 0n ? ledgerDate(loan.settled_at) : null,
       },
     };
   }
 
-  async prepare(action: TestnetEscrowAction, source: string, terms: EscrowTerms, until: Date) {
+  async prepare(action: TestnetEscrowAction, source: string, terms: EscrowTerms, until: Date, installment?: number) {
     await this.checkDeployment();
-    const methods = { FUND: 'fund', DISBURSE: 'accept', CANCEL: 'cancel', REFUND: 'refund' } as const;
+    const methods = { FUND: 'fund', DISBURSE: 'accept', CANCEL: 'cancel', REFUND: 'refund', REPAY: 'repay' } as const;
     const method = methods[action];
     const key = bytes(terms.loanKey);
     const args = [key];
@@ -117,12 +148,16 @@ export class TestnetEscrowRpc {
       const value = this.termsValue(terms);
       const expires = nativeToScVal(timestamp(until), { type: 'u64' });
       const payload = xdr.ScVal.scvVec([
-        symbol('p2p_v1'), nativeToScVal(this.deployment.contractId, { type: 'address' }),
+        symbol('p2p_v2'), nativeToScVal(this.deployment.contractId, { type: 'address' }),
         symbol(method), key, value, expires,
       ]);
       const signature = this.signer.sign(createHash('sha256').update(payload.toXDR()).digest());
       if (action === 'FUND') args.push(value);
       args.push(expires, nativeToScVal(signature, { type: 'bytes' }));
+    }
+    if (action === 'REPAY') {
+      if (!installment) return fail(400, 'Chọn kỳ trả nợ.');
+      args.push(nativeToScVal(installment, { type: 'u32' }));
     }
     try {
       const tx = await this.transaction(source, this.contract.call(method, ...args), until);

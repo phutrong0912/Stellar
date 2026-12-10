@@ -58,6 +58,12 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Đã triển khai hợp đồng Escrow và SAC TVND trên Testnet. Người cho vay giữ chỗ và ký XDR khóa 3.000.000 TVND. Người vay dùng ví riêng ký nhận. API đối soát hai giao dịch và ghi trạng thái giải ngân. Số dư ví người cho vay giảm đúng gốc ở bước khóa, ví người vay tăng đúng gốc sau bước nhận.
 - Kiểm thử hợp đồng kiểm tra chữ ký của ví, chứng thực hết hạn hoặc sai điều khoản, ghi nhận trùng, giải ngân, hủy và hoàn vốn đúng ví. Chế độ mô phỏng vẫn qua kiểm thử tích hợp.
 
+## Bằng chứng trả góp và tất toán trên Stellar Testnet
+
+- Hợp đồng `p2p-escrow-v2` cố định danh sách gốc và lãi. Người vay ký lần lượt từng kỳ. Khi Stellar xác nhận kỳ cuối, hai bên thấy đã tất toán và giới hạn khoản đang mở được giải phóng.
+- Khoản Xưởng in Mộc đã trả 3 kỳ trên Testnet, tổng 3.060.199 TVND gồm 3.000.000 gốc và 60.199 lãi. Đã đối chiếu đủ ba biên nhận, số dư hai ví và trạng thái `SETTLED`.
+- Kiểm thử hợp đồng gồm từ chối trả sai kỳ, trả trùng, chữ ký sai quyền, chuyển không đủ số dư, sai lịch gốc và tất toán sau khi trả đủ.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.
