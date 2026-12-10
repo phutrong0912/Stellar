@@ -30,11 +30,13 @@ npm run dev
 
 Với máy đã có repo, cập nhật nhánh `feat/sample-onboarding-review`, tắt tiến trình Web/API rồi chạy lại `npm ci` và `npm run setup`. Setup cập nhật Prisma Client và schema SQLite. Trên Windows, đóng phiên chạy dùng cùng Prisma Client trước khi tạo lại client để tránh khóa DLL.
 
-Mở trình duyệt vào:
-- **Giao diện Web:** `http://localhost:3000`
-- **Kiểm tra API:** `http://localhost:3001/v1/health`
-- **Kiểm tra kết nối DB + Stellar Testnet RPC:** `http://localhost:3001/v1/health/ready`
-- **Mở giao diện xem Database (Prisma Studio):** `npm run db:studio`
+Sau `npm run dev`, mở địa chỉ **Local** Vite in trong terminal. Web ưu tiên cổng 3000 và tìm cổng trống khác nếu cổng này đang bận, luôn bỏ qua cổng dành cho API. Vite chuyển các yêu cầu `/v1` sang API. Trên Windows, lệnh dùng cách nạp cấu hình Vite trực tiếp và xử lý đường dẫn dependency trong thư mục bị giới hạn quyền đọc.
+
+- **Kiểm tra API** tại `http://localhost:3001/v1/health`.
+- **Kiểm tra SQLite và Stellar Testnet RPC** tại `http://localhost:3001/v1/health/ready`.
+- **Mở Prisma Studio** bằng `npm run db:studio`.
+
+Nếu cổng API 3001 đang bận, đổi `PORT` trong `.env` rồi chạy lại `npm run dev`. Cả API và Web dùng cùng giá trị này để tự kết nối.
 
 ### Mô phỏng khoản vay tVND
 

@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 3000",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "dev": "vite --configLoader native",
+    "build": "tsc -p tsconfig.json --noEmit && vite build --configLoader native",
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
