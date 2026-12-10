@@ -168,7 +168,7 @@ export function App() {
         <header className="card account-bar workspace-header">
           <div>
             <h1 className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar <span className="brand-subtitle">Vay ngang hàng</span></h1>
-            <span className="workspace-network">Testnet</span>
+            {config && <span className="workspace-network">{config.settlementMode === 'TESTNET' ? 'Vốn Testnet' : 'Vốn mô phỏng'}</span>}
           </div>
           <div>
             <div className="workspace-account">
@@ -210,7 +210,7 @@ export function App() {
                 )}
               </div>
               <div hidden={activePage !== 'ket-qua'}>
-                <SampleAssessmentCard record={borrowerCase} />
+                <SampleAssessmentCard record={borrowerCase} apiBase={API_BASE} />
                 <a href="#ho-so" className="action-link">Về hồ sơ để tải lại trạng thái</a>
               </div>
             </>

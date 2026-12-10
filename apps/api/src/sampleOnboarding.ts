@@ -7,6 +7,7 @@ import { endpoint, fail } from './sampleRouteSupport.js';
 import { sampleLoanRequestsRouter } from './sampleLoanRequests.js';
 import { requireAccount } from './accounts.js';
 import type { TestnetLoanEscrow } from './testnetLoanEscrow.js';
+import type { TestnetReputation } from './testnetReputation.js';
 import { evaluatedProfile, incomeEvidenceReport, missingProfileDocuments, profileFor, profilePolicy, sampleProfilesInCatalog } from './sampleProfiles.js';
 import { getRepaymentEvidence, type RepaymentEvidence } from './sampleRepaymentEvidence.js';
 import { decideDefault, listDefaultReviews } from './sampleDefaultReviews.js';
@@ -98,6 +99,7 @@ function serialize(record: StoredCase, repayments?: RepaymentEvidence): SampleCa
 
 export function sampleOnboardingRouter(
   db: PrismaClient, now?: () => Date, legacyReviewerToken?: string, escrow?: TestnetLoanEscrow, documentKey?: Buffer,
+  reputation?: TestnetReputation,
 ): Router {
   const router = Router();
   async function currentRepayments(record: StoredCase) {
@@ -198,7 +200,25 @@ export function sampleOnboardingRouter(
     if (record.version !== expected) fail(409, 'Hồ sơ đã thay đổi. Hãy tải lại trước khi tiếp tục.');
   }
 
-  router.use('/loan-requests', sampleLoanRequestsRouter(db, getLoanActor, now, escrow));
+  router.use('/loan-requests', sampleLoanRequestsRouter(db, getLoanActor, now, escrow, reputation));
+
+  router.get('/case/reputation', endpoint(async (req, res) => {
+    const record = await getOwned(req);
+    if (!reputation) {
+      res.json(null);
+      return;
+    }
+    res.json(await reputation.status(record.id, now?.() ?? new Date()));
+  }));
+
+  router.post('/case/reputation/sync', endpoint(async (req, res) => {
+    if (!reputation) return fail(503, 'Chưa cấu hình chứng thực tín nhiệm Testnet.');
+    const record = await getOwned(req, true);
+    await escrow?.reconcileFor(record.id);
+    const at = now?.() ?? new Date();
+    await reputation.sync(record.id, at);
+    res.json(await reputation.status(record.id, at));
+  }));
 
   router.get('/catalog', (_req, res) => {
     res.json({ applicants: sampleProfilesInCatalog, documents, reviewEnabled: true } satisfies SampleCatalog);
@@ -470,6 +490,12 @@ export function sampleOnboardingRouter(
       }
     });
     res.json(serialize(updated));
+    if (decision === 'VERIFY') {
+      void reputation?.sync(updated.id, now?.() ?? new Date()).catch(() => {
+        // The verified case stays saved. The borrower can retry publication.
+        console.warn('[Reputation] Chưa thể xuất bản hồ sơ vừa xác minh.');
+      });
+    }
   }));
 
   return router;

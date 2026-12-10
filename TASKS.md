@@ -13,7 +13,7 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - [x] P01 Khởi tạo workspace Windows-friendly (`npm` workspaces, `apps/web`, `apps/api`, `packages/shared`, `contracts/`), SQLite + Prisma, script setup/smoke và CI. Xem bằng chứng nghiệm thu bên dưới.
 - [ ] P02 Schema 12 bảng Prisma, API nền tảng và module công thức tài chính + Credit Scoring trong `packages/shared`.
 - [ ] P03 Đăng nhập ví Freighter Testnet, phân quyền, consent, KYC thử nghiệm và hàng chờ Reviewer duyệt chứng từ.
-- [ ] P04 Hoàn thiện và deploy Soroban Smart Contract (`reputation` & `escrow`) lên Stellar Testnet; tích hợp Oracle xuất bản SBT.
+- [x] P04 Triển khai registry tín nhiệm và Escrow v3 lên Stellar Testnet. Oracle đăng chứng thực theo ví và cập nhật từ lịch sử trả nợ. Ca thử riêng đối soát đủ ba kỳ và chứng thực chuyển từ phiên bản 1 lên 4.
 - [ ] P05 Luồng vay, cấp vốn, giải ngân, trả nợ, hoàn vốn và worker đối soát ledger.
 - [ ] P06 Hoàn thiện giao diện tiếng Việt, kiểm thử E2E trên Stellar Testnet và tài liệu thuyết trình/demo.
 

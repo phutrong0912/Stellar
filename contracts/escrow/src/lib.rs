@@ -2,7 +2,7 @@
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, token, xdr::ToXdr, Address,
-    BytesN, Env, String, Symbol, Vec,
+    BytesN, Env, IntoVal, String, Symbol, Vec,
 };
 
 const ACCEPT_WINDOW: u64 = 86_400;
@@ -52,6 +52,7 @@ pub struct Loan {
 enum Key {
     Registrar,
     Asset,
+    Reputation,
     Loan(BytesN<16>),
 }
 
@@ -69,6 +70,7 @@ pub enum Error {
     TimeOverflow = 8,
     InvalidInstallment = 9,
     AmountOverflow = 10,
+    IneligibleBorrower = 11,
 }
 
 #[contract]
@@ -80,6 +82,24 @@ fn keep_alive(env: &Env, key: &Key) {
         .persistent()
         .extend_ttl(key, target / 2, target);
     env.storage().instance().extend_ttl(target / 2, target);
+}
+
+fn require_eligible(env: &Env, terms: &Terms) -> Result<(), Error> {
+    let registry = LoanEscrowContract::registry(env.clone());
+    let eligible: bool = env.invoke_contract(
+        &registry,
+        &symbol_short!("eligible"),
+        (
+            terms.borrower.clone(),
+            terms.principal,
+            terms.installments.len(),
+        )
+            .into_val(env),
+    );
+    if !eligible {
+        return Err(Error::IneligibleBorrower);
+    }
+    Ok(())
 }
 
 fn verify_permit(
@@ -170,15 +190,20 @@ fn validate_terms(terms: &Terms) -> Result<(), Error> {
 
 #[contractimpl]
 impl LoanEscrowContract {
-    pub fn __constructor(env: Env, registrar: BytesN<32>, asset: Address) {
+    pub fn __constructor(env: Env, registrar: BytesN<32>, asset: Address, registry: Address) {
         env.storage().instance().set(&Key::Registrar, &registrar);
         env.storage().instance().set(&Key::Asset, &asset);
+        env.storage().instance().set(&Key::Reputation, &registry);
         let target = env.storage().max_ttl().min(KEEP_ALIVE);
         env.storage().instance().extend_ttl(target / 2, target);
     }
 
     pub fn version(env: Env) -> String {
-        String::from_str(&env, "p2p-escrow-v2")
+        String::from_str(&env, "p2p-escrow-v3")
+    }
+
+    pub fn registry(env: Env) -> Address {
+        env.storage().instance().get(&Key::Reputation).unwrap()
     }
 
     pub fn settings(env: Env) -> (BytesN<32>, Address) {
@@ -216,6 +241,7 @@ impl LoanEscrowContract {
             &signature,
         )?;
         terms.lender.require_auth();
+        require_eligible(&env, &terms)?;
         let asset: Address = env.storage().instance().get(&Key::Asset).unwrap();
         let now = env.ledger().timestamp();
         let loan = Loan {
@@ -258,6 +284,7 @@ impl LoanEscrowContract {
         )?;
         let borrower = loan.terms.borrower.clone();
         borrower.require_auth();
+        require_eligible(&env, &loan.terms)?;
         Ok(finish(&env, &key, loan, Phase::Disbursed, &borrower))
     }
 

@@ -40,6 +40,8 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 
 - Đã build và triển khai Escrow, dùng SAC TVND với hai tài khoản thử nghiệm có trustline riêng. Kịch bản API chạy từ liên kết ví và nộp hồ sơ qua đăng yêu cầu, giữ chỗ, ký cấp vốn và ký nhận. Kiểm tra sổ cái cho thấy vốn đã khóa rời ví lender, vẫn chưa có ở ví borrower cho đến khi giao dịch nhận được xác nhận. Kiểm tra sai vai ở hai bước ký. Báo cáo này xác nhận phần đầu P05. Trả nợ, SBT và nghiệm thu đầy đủ P04–P06 vẫn theo bảng lộ trình.
 
+- Trên Stellar Testnet, thử bộ registry v1 và Escrow v3 riêng bằng tài khoản và TVND thử. Ca Xưởng in Mộc đăng chứng thực phiên bản 1, khóa đủ 3.000.000 TVND, giải ngân qua hai ví riêng, trả được ba kỳ và chuyển sang `SETTLED`. Registry ghi phiên bản 4 sau đối soát. Giao dịch tất toán: `32f651b1ff35630121c6fd5cb50bfd7317c9559ffd154c00886f14e813336199`.
+
 ## Kiểm tra trả góp và tất toán trên Testnet
 
 - Đã triển khai hợp đồng v2 và chạy một khoản mới bằng hai ví thử nghiệm, từ cấp vốn, giải ngân đến trả ba kỳ. Kiểm tra gốc, lãi và số dư trên Stellar sau kỳ cuối. Lịch trả và trạng thái tất toán đã xuất hiện cho cả hai bên. Phạm vi kiểm tra cho phép trả các kỳ liên tiếp giữ nguyên lịch gốc và lãi. Nghiệm thu các luồng trả lẻ, quá hạn và SBT theo lộ trình riêng.

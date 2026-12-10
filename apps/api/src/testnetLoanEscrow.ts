@@ -4,6 +4,7 @@ import { testnetEscrowActions, type PublicAccountRole, type TestnetEscrowAction 
 import { z } from 'zod';
 import { fail } from './sampleRouteSupport.js';
 import { TestnetEscrowRpc, type EscrowTerms } from './testnetEscrowRpc.js';
+import type { TestnetReputation } from './testnetReputation.js';
 
 export const chainPrepareInput = z.object({
   action: z.enum(testnetEscrowActions),
@@ -38,6 +39,7 @@ export const escrowInstallments = { orderBy: { number: 'asc' } } as const;
 export class TestnetLoanEscrow {
   constructor(private readonly db: PrismaClient,
     private readonly rpc: Pick<TestnetEscrowRpc, 'deployment' | 'inspect' | 'prepare' | 'submit' | 'confirmed'>,
+    private readonly reputation?: Pick<TestnetReputation, 'sync' | 'requireEligible'>,
   ) {}
 
   get deployment() { return this.rpc.deployment; }
@@ -99,7 +101,7 @@ export class TestnetLoanEscrow {
     const confirmed = actionMatches && active.pendingHash ? await this.rpc.confirmed(active.pendingHash).catch(() => false) : false;
     const hash = confirmed ? active.pendingHash : null;
     if (active.request.status === status && paidAt.length === alreadyPaid && !hash) return;
-    await this.db.$transaction(async (tx) => {
+    const saved = await this.db.$transaction(async (tx) => {
       const updated = await tx.sampleLoanRequest.updateMany({
         where: { id: requestId, version: active.request.version, escrow: { loanKey: active.loanKey } },
         data: {
@@ -137,7 +139,14 @@ export class TestnetLoanEscrow {
           data: { pendingHash: null, pendingAction: null, pendingUntil: null, pendingInstallment: null },
         });
       }
+      return true;
     });
+    if (saved && paidAt.length > alreadyPaid) {
+      void this.reputation?.sync(active.request.borrowerCaseId, time).catch(() => {
+        // Ledger payments remain confirmed while the current proof can be synced on retry.
+        console.warn('[Reputation] Chưa thể cập nhật chứng thực sau kỳ trả.');
+      });
+    }
     return time;
   }
 
@@ -256,6 +265,11 @@ export class TestnetLoanEscrow {
       return fail(403, 'Không đúng người vay.');
     }
     if (input.action === 'DISBURSE') await checkDisbursement(requestId, pending.request.version);
+    if (input.action === 'FUND') {
+      await this.reputation?.requireEligible(
+        pending.request.borrowerCaseId, new Date(), pending.request.principal, pending.request.termMonths,
+      );
+    }
     const accepted = await this.rpc.submit(input.signedXdr, pending.pendingHash);
     await this.reconcile(requestId).catch(() => undefined);
     if (!accepted) return fail(409, 'Stellar chưa chấp nhận giao dịch. Hãy tải lại trước khi ký lại.');

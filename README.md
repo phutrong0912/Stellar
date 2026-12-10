@@ -73,7 +73,15 @@ Chế độ `MOCK` vẫn dùng để thử luồng cục bộ. Bật `SETTLEMENT
 
 Mỗi bên kết nối ví Testnet riêng có XLM thử để trả phí và trustline TVND đúng nhà phát hành. Người cho vay cần đủ TVND và người vay cần đủ hạn mức của trustline để nhận. Sau khi người cho vay giữ chỗ, dùng **Ký ví cấp vốn vào Escrow**. Khi Stellar xác nhận, người vay tải lại và chọn **Ký ví nhận tiền giải ngân**. Trạng thái cuối và liên kết giao dịch xuất hiện sau khi API đối soát Testnet. Người vay có 24 giờ để ký nhận. Khi hết hạn, tiền trở về ví cấp vốn qua thao tác hoàn vốn của hợp đồng.
 
-Để thử trả nợ, dùng hợp đồng `p2p-escrow-v2` và tạo khoản vay mới. Sau giải ngân, màn hình **Lịch trả gốc và lãi** hiển thị số tiền từng kỳ. Người vay chuẩn bị thêm TVND thử để trả phần lãi cùng phí mạng bằng XLM thử. Chọn **Ký ví trả kỳ** cho kỳ tiếp theo và đợi Stellar xác nhận. Có thể trả các kỳ liên tiếp để chạy demo. Số tiền gốc/lãi từng kỳ đã chốt vẫn giữ nguyên. Cả hai bên thấy **Đã tất toán** sau kỳ cuối.
+Lịch trả từng kỳ được hỗ trợ từ `p2p-escrow-v2`. Dùng Escrow v3 cho ca thử có chứng thực tín nhiệm. Sau giải ngân, màn hình **Lịch trả gốc và lãi** hiển thị số tiền từng kỳ. Người vay chuẩn bị thêm TVND thử để trả phần lãi cùng phí mạng bằng XLM thử. Chọn **Ký ví trả kỳ** cho kỳ tiếp theo và đợi Stellar xác nhận. Có thể trả các kỳ liên tiếp để chạy demo. Số tiền gốc/lãi từng kỳ đã chốt vẫn giữ nguyên. Cả hai bên thấy **Đã tất toán** sau kỳ cuối.
+
+### Chứng thực tín nhiệm và Escrow có xác minh trên chuỗi
+
+Để thử luồng đầy đủ trên Testnet, triển khai `reputation` với địa chỉ Oracle và triển khai Escrow v3 với địa chỉ registry đó, địa chỉ hợp đồng tài sản TVND và khóa công khai của bộ ký cấp vốn. Điền `REPUTATION_CONTRACT_ID`, `TESTNET_REPUTATION_ORACLE` (khóa bí mật của ví thử dùng để đăng chứng thực), `REPUTATION_COMMITMENT_KEY` (32 byte ngẫu nhiên dạng hex) và các biến Escrow ở trên. Ví Oracle cần XLM thử để gửi giao dịch.
+
+Sau khi hồ sơ được duyệt, Oracle đăng chứng thực gồm hạng tín nhiệm, giới hạn vay, thời hạn và mã cam kết có khóa. Chứng từ và điểm chi tiết lưu ngoài chuỗi. Nếu giao dịch chưa được đăng, mở **Kết quả tín nhiệm → Đồng bộ chứng thực** để thử lại. Khi đăng yêu cầu Testnet, API yêu cầu chứng thực hiện hành. Escrow v3 tự đọc registry lúc khóa vốn và lúc giải ngân. Sau mỗi kỳ trả được đối soát, Oracle cập nhật phiên bản khi kết quả thay đổi.
+
+Giữ riêng database và cấu hình từng đợt demo. Escrow v2 dùng cho các khoản đã khóa bằng v2. V3 giữ quy tắc trả nguyên kỳ và chuyển gốc/lãi cho người cho vay. Anchor, tỷ lệ trích phí và phân bổ tiền thu hồi sau khi quỹ đã bù vẫn theo phạm vi chốt trong báo cáo.
 
 ## 2. Bản đồ dự án (Dành cho cả nhóm Fintech và IT)
 

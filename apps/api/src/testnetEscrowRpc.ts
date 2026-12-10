@@ -52,7 +52,8 @@ export class TestnetEscrowRpc {
   private readonly contract: Contract;
   private settingsReady = false;
 
-  constructor(rpcUrl: string, contractId: string, assetIssuer: string, signerSecret: string) {
+  constructor(rpcUrl: string, contractId: string, assetIssuer: string, signerSecret: string,
+    private readonly reputationContractId?: string) {
     const asset = new Asset('TVND', assetIssuer);
     this.deployment = { contractId, assetIssuer, assetCode: 'TVND', assetContractId: asset.contractId(Networks.TESTNET) };
     this.server = new rpc.Server(rpcUrl, { timeout: 8_000, headers: { 'User-Agent': 'stellar-sdk' } });
@@ -98,7 +99,13 @@ export class TestnetEscrowRpc {
     const [settings, version] = await Promise.all([
       this.simulate(this.contract.call('settings')), this.simulate(this.contract.call('version')),
     ]);
-    if (version !== 'p2p-escrow-v2') return fail(503, 'Hợp đồng Testnet này chưa hỗ trợ lịch trả từng kỳ.');
+    if (version !== 'p2p-escrow-v2' && version !== 'p2p-escrow-v3') {
+      return fail(503, 'Hợp đồng Testnet này chưa hỗ trợ lịch trả từng kỳ.');
+    }
+    if (this.reputationContractId && (version !== 'p2p-escrow-v3' ||
+        await this.simulate(this.contract.call('registry')) !== this.reputationContractId)) {
+      return fail(503, 'Escrow Testnet phải tham chiếu đúng hợp đồng chứng thực tín nhiệm.');
+    }
     const [registrar, asset] = settings as [Uint8Array, string];
     if (!Buffer.from(registrar).equals(this.signer.rawPublicKey()) || asset !== this.deployment.assetContractId) {
       return fail(503, 'Cấu hình ví xác thực hoặc tài sản không khớp hợp đồng Testnet.');

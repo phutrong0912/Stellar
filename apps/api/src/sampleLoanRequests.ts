@@ -13,6 +13,7 @@ import { chainPrepareInput, chainSubmitInput, escrowInstallments, type TestnetLo
 import { evaluatedProfile } from './sampleProfiles.js';
 import { defaultReviewDays, getRepaymentEvidence, repaymentEvidence, repaymentPeriods, type RepaymentEvidence } from './sampleRepaymentEvidence.js';
 import { prepaymentInput, readPrepayments, recordPrepayment } from './samplePrepayments.js';
+import type { TestnetReputation } from './testnetReputation.js';
 
 type Actor = {
   id: string;
@@ -167,6 +168,7 @@ function uniqueConflict(error: unknown): boolean {
 
 export function sampleLoanRequestsRouter(
   db: PrismaClient, getActor: (req: Request, intent?: PublicAccountRole, requireWallet?: boolean) => Promise<Actor>, clock = () => new Date(), escrow?: TestnetLoanEscrow,
+  reputation?: TestnetReputation,
 ): Router {
   const router = Router();
   const settlementMode = escrow ? 'TESTNET' : 'MOCK';
@@ -225,14 +227,16 @@ export function sampleLoanRequestsRouter(
   }
 
   async function requireDisbursement(id: string, expectedVersion: number) {
-    const error = await db.$transaction(async (tx) => {
+    const checked = await db.$transaction(async (tx) => {
       const record = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
-      if (!record || record.version !== expectedVersion) return 'Khoản vay vừa thay đổi. Hãy tải lại.';
+      if (!record || record.version !== expectedVersion) return fail(409, 'Khoản vay vừa thay đổi. Hãy tải lại.');
       const now = clock();
       const repayments = await getRepaymentEvidence(tx, record.borrowerCaseId, now);
-      return (await recheckLockedLimit(tx, record, now, repayments)).error;
+      return recheckLockedLimit(tx, record, now, repayments);
     });
-    if (error) return fail(409, error);
+    if (checked.error) return fail(409, checked.error);
+    const record = checked.record;
+    await reputation?.requireEligible(record.borrowerCaseId, clock(), record.principal, record.termMonths);
   }
 
   router.get('/', endpoint(async (req, res) => {
@@ -353,6 +357,14 @@ export function sampleLoanRequestsRouter(
     const id = requestId(req);
     const { expectedVersion } = versionInput.extend({ confirmTerms: z.literal(true) }).strict().parse(req.body);
     await escrow?.reconcileFor(actor.id);
+    if (reputation) {
+      const draft = await owned(db, id, actor);
+      if (draft.status === 'DRAFT' && draft.settlementMode === 'TESTNET' && draft.version === expectedVersion) {
+        const now = clock();
+        validateTerms(actor, draft, now, await getRepaymentEvidence(db, actor.id, now));
+        await reputation.requireEligible(actor.id, now, draft.principal, draft.termMonths);
+      }
+    }
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const current = await owned(tx, id, actor);
@@ -475,6 +487,7 @@ export function sampleLoanRequestsRouter(
         if (quote.annualRateBps !== request.annualRateBps || !quote.schedule) {
           return fail(409, 'Điều khoản vay chưa đủ điều kiện tại thời điểm kiểm tra.');
         }
+        await reputation?.requireEligible(request.borrower.id, now, request.principal, request.termMonths);
         return quote.schedule.rows.map(({ principal, interest }) => ({ principal: Number(principal), interest: Number(interest) }));
       }, requireDisbursement);
     res.json(result);

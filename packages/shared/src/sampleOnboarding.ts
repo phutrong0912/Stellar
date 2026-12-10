@@ -79,3 +79,10 @@ export interface SampleIncomeMonth {
   received: number;
   costs: number;
 }
+
+export interface TestnetReputationStatus {
+  contractId: string;
+  state: 'PENDING' | 'CONFIRMED';
+  version: number | null;
+  expiresAt: string;
+}

@@ -11,6 +11,7 @@ import { accountRouter } from './accounts.js';
 import { walletRouter } from './wallet.js';
 import { TestnetEscrowRpc } from './testnetEscrowRpc.js';
 import { TestnetLoanEscrow } from './testnetLoanEscrow.js';
+import { TestnetReputation } from './testnetReputation.js';
 import type { AppConfig } from './config.js';
 
 export interface AppDependencies {
@@ -89,6 +90,7 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
       horizonUrl: config.stellarHorizonUrl,
       reputationContractId: config.reputationContractId,
       escrowContractId: config.escrowContractId,
+      settlementMode: config.testnetEscrow ? 'TESTNET' : 'MOCK',
       assetCode: config.assetCode,
       assetSacId: config.assetSacId,
       decimals: config.assetDecimals,
@@ -108,9 +110,15 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
     app.use('/v1/auth', accountRouter(sampleDb));
     app.use('/v1/wallet', walletRouter(sampleDb, config.webOrigin));
     const deployment = config.testnetEscrow;
+    const registry = config.testnetReputation;
+    const reputation = registry ? new TestnetReputation(sampleDb, config.stellarRpcUrl,
+      registry.contractId, registry.oracleSecret, registry.commitmentKey) : undefined;
     const escrow = deployment ? new TestnetLoanEscrow(sampleDb,
-      new TestnetEscrowRpc(config.stellarRpcUrl, deployment.contractId, deployment.assetIssuer, deployment.signerSecret)) : undefined;
-    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken, escrow, config.sampleDocumentKey));
+      new TestnetEscrowRpc(config.stellarRpcUrl, deployment.contractId, deployment.assetIssuer,
+        deployment.signerSecret, registry?.contractId),
+      reputation) : undefined;
+    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken,
+      escrow, config.sampleDocumentKey, reputation));
   }
 
   return app;

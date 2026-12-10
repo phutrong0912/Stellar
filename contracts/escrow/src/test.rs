@@ -13,8 +13,33 @@ struct Fixture {
     id: BytesN<16>,
 }
 
+#[contract]
+struct TestRegistry;
+
+#[contractimpl]
+impl TestRegistry {
+    pub fn __constructor(env: Env, expires_at: u64) {
+        env.storage()
+            .instance()
+            .set(&symbol_short!("expiry"), &expires_at);
+    }
+
+    pub fn eligible(env: Env, _wallet: Address, principal: i128, term_months: u32) -> bool {
+        let expires_at: u64 = env
+            .storage()
+            .instance()
+            .get(&symbol_short!("expiry"))
+            .unwrap();
+        env.ledger().timestamp() < expires_at && principal <= 50 && term_months <= 2
+    }
+}
+
 impl Fixture {
     fn new() -> Self {
+        Self::with_registry(false)
+    }
+
+    fn with_registry(check_eligibility: bool) -> Self {
         let env = Env::new_with_config(EnvTestConfig {
             capture_snapshot_at_drop: false,
         });
@@ -28,7 +53,13 @@ impl Fixture {
         let token = env.register_stellar_asset_contract_v2(asset_admin.clone());
         let asset = token.address();
         token::StellarAssetClient::new(&env, &asset).mint(&lender, &70);
-        let contract = env.register(LoanEscrowContract, (&registrar, &asset));
+        let expires_at = if check_eligibility {
+            1_050u64
+        } else {
+            u64::MAX
+        };
+        let registry = env.register(TestRegistry, (expires_at,));
+        let contract = env.register(LoanEscrowContract, (&registrar, &asset, &registry));
         let terms = Terms {
             borrower,
             lender,
@@ -88,6 +119,32 @@ impl Fixture {
         assert_eq!(self.balance(&self.terms.lender), 20);
         assert_eq!(self.balance(&self.contract), 50);
     }
+}
+
+#[test]
+fn checks_registry_again_before_disbursement() {
+    let f = Fixture::with_registry(true);
+    f.fund();
+    f.env.ledger().set_timestamp(1_050);
+    let accept = f.permit(symbol_short!("accept"), 1_100, &f.terms);
+    assert!(matches!(
+        f.client().try_accept(&f.id, &1_100, &accept),
+        Err(Ok(Error::IneligibleBorrower))
+    ));
+    assert_eq!(f.balance(&f.terms.borrower), 0);
+    assert_eq!(f.balance(&f.contract), 50);
+}
+
+#[test]
+fn expired_registry_proof_stops_funding() {
+    let f = Fixture::with_registry(true);
+    f.env.ledger().set_timestamp(1_050);
+    let fund = f.permit(symbol_short!("fund"), 1_100, &f.terms);
+    assert!(matches!(
+        f.client().try_fund(&f.id, &f.terms, &1_100, &fund),
+        Err(Ok(Error::IneligibleBorrower))
+    ));
+    assert_eq!(f.balance(&f.terms.lender), 70);
 }
 
 #[test]

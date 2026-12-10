@@ -123,6 +123,12 @@ Người vay có thể đính kèm PDF, PNG hoặc JPEG thử nghiệm vào lo�
 
 Giao diện bản thử dùng xanh biển đậm và xanh ngọc nhạt. Màu trạng thái duyệt đi cùng nhãn văn bản. Xanh lá biểu thị đã xác minh, vàng cam biểu thị cần bổ sung, đỏ biểu thị không hợp lệ và xanh dương biểu thị chờ duyệt. Trang đăng nhập dùng hình mạng lưới ngang hàng do ImageGen tạo với các nút nối trực tiếp. Các trang nghiệp vụ dùng ảnh tiền minh họa, hồ sơ giấy, biểu đồ hoặc máy tính. Thông tin kỹ thuật mở từ chân khu vực làm việc.
 
+### Phạm vi đối chiếu với báo cáo Fintech
+
+- STELLAR (2).pdf trang 34 và 54 đặt xác thực tín nhiệm trước cấp vốn và cập nhật từ lịch sử trả nợ. Bản Testnet dùng registry phi chuyển nhượng theo ví, mã cam kết có khóa, hạng, giới hạn và thời hạn. Điểm chi tiết giữ ngoài chuỗi theo D02. Escrow v3 kiểm tra chứng thực ở cả hai bước khóa vốn và giải ngân.
+- STELLAR (2).pdf trang 36 và 54 mô tả nguồn phí và cơ chế trích quỹ nhưng chưa định mức. Trang 46 đặt tích hợp Anchor sau Ideathon. Bản Testnet giữ một người cấp đủ vốn và chưa trích phí nghiệp vụ.
+- TRẢ LỜI 6 CÂU HỎI .pdf trang 2 và 4 xác nhận mức quỹ tối đa 30% gốc chưa thu hồi, đồng thời đánh dấu cách phân bổ tiền thu hồi sau chi bù là đề xuất chưa được quy định trong MVP. Chi quỹ tiếp tục dùng ledger mô phỏng, không tự khấu trừ vào dòng tiền Escrow.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).
