@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { WorkspaceCover } from './WorkspaceCover.js';
-import { SampleDocumentPreview } from './SampleDocumentPreview.js';
+import { SampleCaseDocuments } from './SampleCaseDocuments.js';
 import { message, request, RequestError } from './sampleApi.js';
 import type {
   SampleApplicantId,
@@ -49,27 +49,9 @@ function CaseDetails({ record, apiBase, review = false }: { record: SampleCase; 
         <span className={'pill pill-' + statusTone[record.status]}>{labels[record.status]}</span>
       </div>
       {record.status === 'NEEDS_INFO' && lastRequest && (
-        <p className="note"><strong>Cần bổ sung:</strong> {lastRequest.note}</p>
+        <p className="note supplement-callout"><strong>Cần bổ sung:</strong> {lastRequest.note}</p>
       )}
-      <p><strong>Chứng từ</strong></p>
-      {record.documents.length === 0 ? <p>Chưa có chứng từ.</p> : (
-        <ul className="sample-document-list">
-          {record.documents.map((doc) => (
-            <li key={doc.id}>
-              <strong>{doc.title}</strong>
-              <span>{doc.source} · {doc.period} · {labels[doc.status]}</span>
-              {doc.attachment ? (
-                <a className="document-download"
-                  href={apiBase + '/v1/sample-onboarding' + (review ? '/review/cases/' + record.id : '/case') + '/document-files/' + doc.id}>
-                  Tải tệp để xem · {doc.attachment.fileName}
-                </a>
-              ) : record.applicantId === 'new-enterprise' && doc.templateId !== 'other' && (
-                <SampleDocumentPreview templateId={doc.templateId} />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <SampleCaseDocuments key={record.id} record={record} apiBase={apiBase} review={review} />
       <details open={record.status === 'NEEDS_INFO' || undefined}>
         <summary>Lịch sử xử lý</summary>
         <ul>

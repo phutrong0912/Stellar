@@ -5,11 +5,13 @@ const { months, debt, supplierOnTime, supplierDue } = newEnterpriseSample;
 const orderMonth = months[1];
 const monthLabel = (month: string) => month.split('-').reverse().join('/');
 
-const documents: Partial<Record<SampleDocumentId, {
+type DocumentPreview = {
   description: string;
   columns: string[];
   rows: (string | number)[][];
-}>> = {
+};
+
+const documents: Partial<Record<SampleDocumentId, DocumentPreview>> = {
   'business-registration': {
     description: 'Bản tóm tắt đăng ký và thông tin đại diện dùng để đối chiếu tên doanh nghiệp.',
     columns: ['Thông tin', 'Nội dung'],
@@ -47,35 +49,30 @@ const documents: Partial<Record<SampleDocumentId, {
   },
 };
 
-export function SampleDocumentPreview({ templateId }: { templateId: SampleDocumentId }) {
-  const document = documents[templateId];
-  if (!document) return null;
+export function getSampleDocument(templateId: SampleDocumentId | 'other') {
+  return templateId === 'other' ? null : documents[templateId] ?? null;
+}
 
+export function SampleDocumentPreview({ document }: { document: DocumentPreview }) {
   return (
-    <details className="document-preview">
-      <summary>
-        <span className="preview-open">Xem chứng từ mẫu</span>
-        <span className="preview-close">Thu gọn chứng từ</span>
-      </summary>
-      <div className="document-body">
-        <p className="pill pill-neutral">Dữ liệu giả lập</p>
-        <p>{document.description}</p>
-        <div className="document-table">
-          <table>
-            <thead><tr>{document.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
-            <tbody>
-              {document.rows.map(([label, ...values]) => (
-                <tr key={label}>
-                  <th scope="row">{label}</th>
-                  {values.map((value, index) => (
-                    <td key={document.columns[index + 1]}>{typeof value === 'number' ? amount.format(value) : value}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <div className="document-body">
+      <p className="pill pill-neutral">Dữ liệu giả lập</p>
+      <p>{document.description}</p>
+      <div className="document-table" tabIndex={0} role="region" aria-label="Nội dung chứng từ mẫu">
+        <table>
+          <thead><tr>{document.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+          <tbody>
+            {document.rows.map(([label, ...values]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {values.map((value, index) => (
+                  <td key={document.columns[index + 1]}>{typeof value === 'number' ? amount.format(value) : value}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-    </details>
+    </div>
   );
 }

@@ -34,6 +34,8 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 
 - Edge tải đủ bốn ảnh WebP trên bản demo. Kiểm tra khu vực tính thử ở 390 và 1440 px, chuyển hai chế độ, mở trường dữ liệu nâng cao và mở trang kỹ thuật từ chân trang.
 
+- Kiểm tra danh sách chứng từ của Xưởng in Mộc trong phiên Người duyệt trên Edge ở 390 và 1440 px. Xác nhận năm nút xem mẫu, thao tác chuyển giữa hai bản xem, nhãn trạng thái và đường dẫn tải tệp đính kèm.
+
 ## Kiểm tra cấp vốn và giải ngân trên Testnet
 
 - Đã build và triển khai Escrow, dùng SAC TVND với hai tài khoản thử nghiệm có trustline riêng. Kịch bản API chạy từ liên kết ví và nộp hồ sơ qua đăng yêu cầu, giữ chỗ, ký cấp vốn và ký nhận. Kiểm tra sổ cái cho thấy vốn đã khóa rời ví lender, vẫn chưa có ở ví borrower cho đến khi giao dịch nhận được xác nhận. Kiểm tra sai vai ở hai bước ký. Báo cáo này xác nhận phần đầu P05. Trả nợ, SBT và nghiệm thu đầy đủ P04–P06 vẫn theo bảng lộ trình.

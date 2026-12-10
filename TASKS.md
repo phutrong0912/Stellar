@@ -79,6 +79,8 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 
 - Bản trình diễn có ảnh tĩnh vật theo từng khu vực, giao diện khoản vay theo trạng thái và ba màu kèm nhãn cho quyết định duyệt. Tách điểm tín nhiệm mẫu và hạn mức thành hai chế độ, đưa kết quả lên trước nhóm dữ liệu đầu vào mở rộng.
 
+- Danh sách chứng từ trong bản thử tách mục bắt buộc, bổ sung và bản thay thế. Mỗi dòng hiển thị trạng thái, loại tệp và thao tác xem hoặc tải; chỉ mở một chứng từ mẫu tại một thời điểm.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.
