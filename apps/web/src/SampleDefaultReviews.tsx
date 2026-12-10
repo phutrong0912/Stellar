@@ -1,3 +1,4 @@
+import { WorkspaceCover } from './WorkspaceCover.js';
 import { useEffect, useState } from 'react';
 import type { SampleDefaultReview } from '@stellar-p2p/shared';
 import { message, request } from './sampleApi.js';
@@ -79,7 +80,7 @@ export function SampleDefaultReviews({ apiBase, role }: { apiBase: string; role:
 
   return (
     <section className="card sample-intake" aria-labelledby="default-review-title">
-      <h2 id="default-review-title">Xem xét nợ xấu</h2>
+      <WorkspaceCover id="default-review-title" title="Xem xét nợ xấu" image="credit" />
       <div className="sample-case">
         <p>Khoản vay có kỳ chưa trả từ ngày quá hạn thứ 91 được đưa vào hàng chờ thẩm định.</p>
         <button type="button" disabled={busy} onClick={() => void refresh()}>Tải lại hàng chờ</button>

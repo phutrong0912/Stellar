@@ -1,3 +1,4 @@
+import { WorkspaceCover } from './WorkspaceCover.js';
 import { useEffect, useState } from 'react';
 import type { SampleReserveOverview } from '@stellar-p2p/shared';
 import { message, request } from './sampleApi.js';
@@ -35,7 +36,7 @@ export function SampleReserveFund({ apiBase }: { apiBase: string }) {
   const openClaims = overview?.claims.filter((claim) => claim.status !== 'PAID_SIMULATED');
   return (
     <section className="card sample-intake" aria-labelledby="reserve-title">
-      <h2 id="reserve-title">Quỹ dự phòng mô phỏng</h2>
+      <WorkspaceCover id="reserve-title" title="Quỹ dự phòng mô phỏng" image="calculator" />
       <div className="sample-case">
         <button className="secondary" type="button" disabled={busy} onClick={() => void update()}>Tải lại quỹ</button>
         {error && <p role="alert" className="pill pill-err">{error}</p>}

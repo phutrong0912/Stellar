@@ -65,7 +65,14 @@ export function TestLoanQuote() {
   return (
     <section className="card loan-quote" id="han-muc" tabIndex={-1} aria-labelledby="loan-quote-title">
       <h2 id="loan-quote-title">Hạn mức và lịch trả góp</h2>
-      <p>Dữ liệu và hạng tín nhiệm dùng để thử công thức. Hạn mức hiển thị là giá trị tham chiếu.</p>
+      {quote && quote.remainingCash !== null && (
+        <dl className="calculator-results" aria-live="polite">
+          <div><dt>Hạn mức tham chiếu</dt><dd>{quote.estimatedLimit === null ? 'Chưa có' : `${money.format(quote.estimatedLimit)} tVND`}</dd></div>
+          <div><dt>Mức trả tối đa mỗi tháng</dt><dd>{money.format(quote.maxMonthlyPayment!)} tVND</dd></div>
+          <div><dt>Dòng tiền còn lại</dt><dd>{money.format(quote.remainingCash)} tVND</dd></div>
+          {quote.annualRateBps !== null && <div><dt>Lãi suất năm</dt><dd>{percent(quote.annualRateBps)}</dd></div>}
+        </dl>
+      )}
       <div className="form-grid">
         <label>Hạng tín nhiệm mẫu
           <select value={grade} onChange={(event) => {
@@ -76,35 +83,6 @@ export function TestLoanQuote() {
             {grades.map((item) => <option key={item}>{item}</option>)}
           </select>
         </label>
-        <label>Số tháng thu nhập mẫu
-          <select value={incomeCount} onChange={(event) => setIncomeCount(Number(event.target.value))}>
-            {[3, 4, 5, 6].map((count) => <option key={count}>{count}</option>)}
-          </select>
-        </label>
-        {incomes.slice(0, incomeCount).map((income, index) => (
-          <label key={index}>Thu nhập ròng tháng {index + 1}
-            <input inputMode="numeric" value={income} onChange={(event) => {
-              const value = event.target.value;
-              setIncomes(incomes.map((item, position) => position === index ? value : item));
-            }} />
-          </label>
-        ))}
-        {expenses.slice(0, incomeCount).map((expense, index) => (
-          <label key={index}>Chi phí tháng {index + 1}
-            <input inputMode="numeric" value={expense} onChange={(event) => {
-              const value = event.target.value;
-              setExpenses(expenses.map((item, position) => position === index ? value : item));
-            }} />
-          </label>
-        ))}
-        {debts.slice(0, months).map((debt, index) => (
-          <label key={index}>Nợ hiện có cần trả kỳ {index + 1}
-            <input inputMode="numeric" value={debt} onChange={(event) => {
-              const value = event.target.value;
-              setDebts(debts.map((item, position) => position === index ? value : item));
-            }} />
-          </label>
-        ))}
         <label>Số tiền muốn vay
           <input inputMode="numeric" value={principal} onChange={(event) => setPrincipal(event.target.value)} />
         </label>
@@ -117,20 +95,55 @@ export function TestLoanQuote() {
           <input type="date" value={disbursedOn} onChange={(event) => setDisbursedOn(event.target.value)} />
         </label>
       </div>
+      <details className="calculator-inputs">
+        <summary>Chỉnh thu nhập, chi phí và nợ hiện có</summary>
+        <div className="form-grid">
+          <label>Số tháng thu nhập mẫu
+            <select value={incomeCount} onChange={(event) => setIncomeCount(Number(event.target.value))}>
+              {[3, 4, 5, 6].map((count) => <option key={count}>{count}</option>)}
+            </select>
+          </label>
+          {incomes.slice(0, incomeCount).map((income, index) => (
+            <label key={'income-' + index}>Thu nhập ròng tháng {index + 1}
+              <input inputMode="numeric" value={income} onChange={(event) => {
+                const value = event.target.value;
+                setIncomes(incomes.map((item, position) => position === index ? value : item));
+              }} />
+            </label>
+          ))}
+          {expenses.slice(0, incomeCount).map((expense, index) => (
+            <label key={'expense-' + index}>Chi phí tháng {index + 1}
+              <input inputMode="numeric" value={expense} onChange={(event) => {
+                const value = event.target.value;
+                setExpenses(expenses.map((item, position) => position === index ? value : item));
+              }} />
+            </label>
+          ))}
+          {debts.slice(0, months).map((debt, index) => (
+            <label key={'debt-' + index}>Nợ hiện có cần trả kỳ {index + 1}
+              <input inputMode="numeric" value={debt} onChange={(event) => {
+                const value = event.target.value;
+                setDebts(debts.map((item, position) => position === index ? value : item));
+              }} />
+            </label>
+          ))}
+        </div>
+      </details>
 
       {error && <p className="pill pill-err" role="alert">{error}</p>}
       {quote && (
         <div aria-live="polite">
-          {quote.remainingCash !== null && <div className="note">
-            <div>Thu nhập dùng để tính <strong>{money.format(quote.netIncome!)} tVND</strong></div>
-            <div>Chi phí dùng để tính <strong>{money.format(quote.monthlyExpenses!)} tVND</strong></div>
-            <div>Nợ cao nhất trong kỳ hạn <strong>{money.format(quote.existingDebt!)} tVND</strong></div>
-            <div>Dòng tiền còn lại <strong>{money.format(quote.remainingCash)} tVND</strong></div>
-            <div>Tỷ lệ nợ/thu nhập <strong>{quote.dtiBps === null ? 'Không xác định' : percent(quote.dtiBps)}</strong></div>
-            <div>Mức trả tối đa mỗi tháng <strong>{money.format(quote.maxMonthlyPayment!)} tVND</strong></div>
-            <div>Hạn mức tham chiếu <strong>{quote.estimatedLimit === null ? 'Chưa có' : `${money.format(quote.estimatedLimit)} tVND`}</strong></div>
-            {quote.annualRateBps !== null && <div>Lãi suất năm <strong>{percent(quote.annualRateBps)}</strong></div>}
-          </div>}
+          {quote.remainingCash !== null && (
+            <details>
+              <summary>Các số liệu dùng để tính</summary>
+              <dl className="status-row">
+                <div><dt>Thu nhập dùng để tính</dt><dd>{money.format(quote.netIncome!)} tVND</dd></div>
+                <div><dt>Chi phí dùng để tính</dt><dd>{money.format(quote.monthlyExpenses!)} tVND</dd></div>
+                <div><dt>Nợ cao nhất trong kỳ hạn</dt><dd>{money.format(quote.existingDebt!)} tVND</dd></div>
+                <div><dt>Tỷ lệ nợ/thu nhập</dt><dd>{quote.dtiBps === null ? 'Không xác định' : percent(quote.dtiBps)}</dd></div>
+              </dl>
+            </details>
+          )}
           {grade === 'B' && <p>Hạng B cần xác minh thêm thu nhập và nghĩa vụ nợ.</p>}
           {grade === 'C' && <p>Hạng C cần thẩm định thủ công.</p>}
           {quote.principal.toString() !== principal.trim() && (

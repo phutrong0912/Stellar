@@ -24,11 +24,15 @@ export function TestCreditScore() {
           {testCreditSamples.map((sample, index) => <option key={sample.title} value={index}>{sample.title}</option>)}
         </select>
       </label>
-      <p className="note" aria-live="polite">
-        {result.score === null
-          ? 'Chờ tỷ lệ xác minh nguồn thu. Chưa cấp điểm tổng hoặc hạng.'
-          : <>Điểm mẫu <strong>{result.score}/100</strong> · Hạng <strong>{result.grade}</strong></>}
-      </p>
+      {result.score === null ? (
+        <p className="note" role="status">Chờ tỷ lệ xác minh nguồn thu. Chưa có điểm tổng hoặc hạng.</p>
+      ) : (
+        <div className="assessment-score">
+          <div role="status"><strong>{result.score}<small>/100</small></strong><span>Điểm mẫu</span></div>
+          <span className="assessment-grade">Hạng {result.grade}</span>
+          <progress value={result.score} max={100} aria-label="Điểm tín nhiệm mẫu trên 100" />
+        </div>
+      )}
       {breakdown && (
         <details>
           <summary>Xem điểm từng tiêu chí</summary>

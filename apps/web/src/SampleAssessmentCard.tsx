@@ -1,4 +1,5 @@
 import type { SampleCase } from '@stellar-p2p/shared';
+import { WorkspaceCover } from './WorkspaceCover.js';
 
 const money = new Intl.NumberFormat('vi-VN');
 const percentage = new Intl.NumberFormat('vi-VN', { style: 'percent', maximumFractionDigits: 2 });
@@ -8,7 +9,9 @@ export function SampleAssessmentCard({ record }: { record: SampleCase | null }) 
   const repayment = result?.repaymentHistory;
   return (
     <section id="ket-qua" className="card sample-intake assessment-card" tabIndex={-1} aria-labelledby="assessment-title">
-      <h2 id="assessment-title">Kết quả tín nhiệm</h2>
+      <WorkspaceCover id="assessment-title" title="Kết quả tín nhiệm" image="credit">
+        Xem điểm, hạng và các dữ liệu đã được đối chiếu.
+      </WorkspaceCover>
       {result ? (
         <>
           <div className="assessment-score">

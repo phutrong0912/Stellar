@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WorkspaceCover } from './WorkspaceCover.js';
 import { SampleDocumentPreview } from './SampleDocumentPreview.js';
 import { message, request, RequestError } from './sampleApi.js';
 import type {
@@ -40,12 +41,13 @@ function CaseDetails({ record, apiBase, review = false }: { record: SampleCase; 
   const lastRequest = record.history.filter((event) => event.action === 'REQUEST_INFO').at(-1);
   return (
     <div className="sample-case">
-      <p>
-        <strong>{record.name}</strong> · {record.segment} ·{' '}
-        <span className={'pill pill-' + statusTone[record.status]}>
-          {labels[record.status]}
-        </span>
-      </p>
+      <div className="case-overview">
+        <div>
+          <h3>{record.name}</h3>
+          <p>{record.segment}</p>
+        </div>
+        <span className={'pill pill-' + statusTone[record.status]}>{labels[record.status]}</span>
+      </div>
       {record.status === 'NEEDS_INFO' && lastRequest && (
         <p className="note"><strong>Cần bổ sung:</strong> {lastRequest.note}</p>
       )}
@@ -450,14 +452,16 @@ export function SampleOnboarding({ apiBase, role, onCase }: {
     <section className="card sample-intake" id="ho-so" tabIndex={-1} aria-labelledby="sample-title">
       {role === 'REVIEWER' ? (
         <>
-          <h2 id="sample-title">Hàng chờ duyệt hồ sơ</h2>
-          <p>Mở hồ sơ đã gửi để xem chứng từ và lưu kết quả duyệt.</p>
+          <WorkspaceCover id="sample-title" title="Hàng chờ duyệt hồ sơ" image="documents">
+            Mở hồ sơ đã gửi để xem chứng từ và lưu kết quả duyệt.
+          </WorkspaceCover>
           <Reviewer apiBase={apiBase} />
         </>
       ) : (
         <>
-          <h2 id="sample-title">Hồ sơ và chứng từ</h2>
-          <p>Tạo hồ sơ, đính kèm chứng từ và gửi để người duyệt đối chiếu.</p>
+          <WorkspaceCover id="sample-title" title="Hồ sơ và chứng từ" image="documents">
+            Tạo hồ sơ, đính kèm chứng từ và gửi để người duyệt đối chiếu.
+          </WorkspaceCover>
           {error && (
             <p role="alert" className="pill pill-err">{error}{' '}
               <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1); }}>Thử lại</button>

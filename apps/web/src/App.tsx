@@ -15,8 +15,8 @@ import { SampleReserveFund } from './SampleReserveFund.js';
 import { SampleRestructuring } from './SampleRestructuring.js';
 import { SampleAssessmentCard } from './SampleAssessmentCard.js';
 import { WalletPanel } from './WalletPanel.js';
-import { TestCreditScore } from './TestCreditScore.js';
-import { TestLoanQuote } from './TestLoanQuote.js';
+import { SampleTools } from './SampleTools.js';
+import { WorkspaceCover } from './WorkspaceCover.js';
 import { fetchJson, message, RequestError } from './sampleApi.js';
 
 const configuredBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
@@ -182,7 +182,7 @@ export function App() {
       <div className="workspace-layout">
         {account && (
           <nav className="workspace-nav" aria-label="Khu vực làm việc">
-            {pages.map(({ id, label }) => (
+            {workspacePages[account.role].map(({ id, label }) => (
               <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>{label}</a>
             ))}
           </nav>
@@ -204,7 +204,7 @@ export function App() {
                   <SampleOnboarding key={account.id} apiBase={API_BASE} role="BORROWER" onCase={receiveBorrowerCase} />
                 ) : (
                   <section className="card sample-intake" id="ho-so">
-                    <h2>Hồ sơ và chứng từ</h2>
+                    <WorkspaceCover id="sample-title" title="Hồ sơ và chứng từ" image="documents" />
                     <p>Liên kết <a href="#vi">ví Testnet</a> để bắt đầu tạo hồ sơ.</p>
                   </section>
                 )}
@@ -237,11 +237,10 @@ export function App() {
           )}
           {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
             <section className="card sample-intake" hidden={activePage !== 'yeu-cau-vay'} id="yeu-cau-vay" tabIndex={-1} aria-labelledby="loan-workspace-title">
-              <header className="loan-cover">
-                <h2 id="loan-workspace-title">{loanTitle}</h2>
-                <p>{account.role === 'LENDER' ? 'Xem yêu cầu và chọn khoản muốn cấp vốn.'
-                  : 'Theo dõi yêu cầu, hạn mức và các kỳ trả nợ của bạn.'}</p>
-              </header>
+              <WorkspaceCover id="loan-workspace-title" title={loanTitle} image="workshop">
+                {account.role === 'LENDER' ? 'Xem yêu cầu và chọn khoản muốn cấp vốn.'
+                  : 'Theo dõi yêu cầu, hạn mức và các kỳ trả nợ của bạn.'}
+              </WorkspaceCover>
               {loadingBorrowerCase ? <p role="status">Đang tải hồ sơ…</p> : canViewLoans ? (
                 <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} applicantId={borrowerCase?.applicantId}
                   onAssessment={account.role === 'BORROWER' ? updateBorrowerAssessment : undefined} />
@@ -261,40 +260,41 @@ export function App() {
           )}
 
           {account?.role === 'BORROWER' && (
-            <section className="card reference-tools" id="tinh-thu" hidden={activePage !== 'tinh-thu'}>
-              <h2>Tình huống tính thử</h2>
-              <TestCreditScore />
-              <TestLoanQuote />
+            <section id="tinh-thu" aria-labelledby="sample-tools-title" hidden={activePage !== 'tinh-thu'}>
+              <SampleTools />
             </section>
           )}
 
           {account && <section className="card" id="ky-thuat" hidden={activePage !== 'ky-thuat'}>
-            <h2>Trạng thái kỹ thuật</h2>
+            <header className="utility-header">
+              <h2>Trạng thái kỹ thuật</h2>
+              <p>Tình trạng kết nối của bản demo.</p>
+            </header>
             {apiError ? (
               <p className="pill pill-err">API chưa sẵn sàng: {apiError}</p>
             ) : !ready ? (
               <p>Đang kiểm tra kết nối...</p>
             ) : (
-              <div>
-                <div className="status-row">
-                  <span>Cơ sở dữ liệu SQLite (Prisma)</span>
+              <div className="service-status-grid">
+                <div className="service-status">
+                  <span>Cơ sở dữ liệu</span>
                   <span className={`pill ${ready.checks.database.ok ? 'pill-ok' : 'pill-err'}`}>
                     {ready.checks.database.ok ? 'Kết nối tốt' : 'Lỗi DB'}
                   </span>
                 </div>
-                <div className="status-row">
-                  <span>Stellar Testnet RPC</span>
+                <div className="service-status">
+                  <span>Stellar Testnet</span>
                   <span className={`pill ${ready.checks.stellarRpc.ok ? 'pill-ok' : 'pill-warn'}`}>
                     {ready.checks.stellarRpc.ok
                       ? `Ledger #${ready.checks.stellarRpc.latestLedger ?? '-'}`
                       : ready.checks.stellarRpc.error ?? 'Chưa kết nối'}
                   </span>
                 </div>
-                <div className="status-row">
+                <div className="service-status">
                   <span>Mạng giao dịch</span>
                   <span className="mono">{config?.network ?? 'TESTNET'}</span>
                 </div>
-                <div className="status-row">
+                <div className="service-status">
                   <span>Tài sản thử nghiệm</span>
                   <span className="mono">
                     {config?.assetCode ?? 'USDC'} ({config?.decimals ?? 7} số lẻ)
@@ -303,6 +303,10 @@ export function App() {
               </div>
             )}
           </section>}
+          <footer className="workspace-footer">
+            <span>Dữ liệu và tài sản thử nghiệm</span>
+            {activePage !== supportPage.id && <a href={'#' + supportPage.id}>Trạng thái kỹ thuật</a>}
+          </footer>
         </div>
       </div>
     </main>

@@ -1,3 +1,4 @@
+import { WorkspaceCover } from './WorkspaceCover.js';
 import { useRef, useState } from 'react';
 import type {
   RestructureHistoryEntry, RestructureInstallment, RestructureKind, RestructureRole, SampleRestructureLoan,
@@ -145,7 +146,7 @@ export function SampleRestructuring({ apiBase, role }: { apiBase: string; role: 
 
   return (
     <section id="co-cau-no" className="card sample-intake" aria-labelledby="restructure-title">
-      <h2 id="restructure-title">Cơ cấu nợ mô phỏng</h2>
+      <WorkspaceCover id="restructure-title" title="Cơ cấu nợ mô phỏng" image="calculator" />
       <p>Người vay, người cho vay và quản lý rủi ro cùng xác nhận thì lịch mới mới được áp dụng trong mô phỏng.</p>
       <button type="button" className="secondary" disabled={busy} onClick={() => void refresh()}>{loans ? 'Tải lại cơ cấu nợ' : 'Mở cơ cấu nợ'}</button>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
