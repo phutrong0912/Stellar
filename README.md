@@ -11,7 +11,7 @@ Dự án kết nối người có nhu cầu vay vi mô ngắn hạn (sinh viên,
 ## 1. Hướng dẫn cài đặt và chạy nhanh trên Windows
 
 ### Yêu cầu duy nhất để chạy Web & API
-1. Cài **Node.js LTS (v20 trở lên)** từ [nodejs.org](https://nodejs.org/) (tải bản `.msi` cho Windows và bấm Next cho đến khi xong).
+1. Cài **Node.js LTS (v22 trở lên)** từ [nodejs.org](https://nodejs.org/) (tải bản `.msi` cho Windows và bấm Next cho đến khi xong).
 2. Cài extension ví **Freighter** trên Chrome/Edge và bật chế độ **Testnet** (dùng để test đăng nhập & ký giao dịch sau này).
 
 Nếu thư mục tạm của Windows không truy cập được, setup tự dùng `storage/prisma-tmp` trong repo. Khi cần tạo SQLite mới trên Windows, setup chuẩn bị tệp trước rồi để Prisma tạo các bảng. Cấu hình SQLite trong `.env` vẫn được dùng cho cả setup và API.
@@ -50,7 +50,13 @@ Sau `npm run setup`, chạy `npm run auth:create-reviewer -- demo-reviewer` đ�
 4. **Người cho vay** đăng ký vai Người cho vay trong hồ sơ trình duyệt khác. Mở **Cấp vốn mẫu**, giữ chỗ, xác nhận điều khoản và khóa đủ vốn.
 5. **Người vay** tải lại yêu cầu và chọn **Hủy và yêu cầu hoàn vốn**. **Người cho vay** tải lại danh sách rồi chọn **Nhận hoàn vốn mẫu**.
 
-Mỗi người cho vay bắt đầu với 10 triệu tVND. Yêu cầu chờ vốn tối đa 72 giờ, giữ chỗ tối đa 30 phút trong thời hạn cấp vốn và chuyển sang chờ hoàn nếu quá 24 giờ sau khi khóa. Tiền mẫu và chứng từ mẫu lưu trong SQLite. Ca Xưởng in Mộc có dữ liệu thực thu, chi phí và công nợ giả lập. Các mức điểm định tính và lãi suất là tham số minh họa cho demo. Giải ngân trên Stellar và xác minh chứng từ thật thuộc các pha sau.
+Trong chế độ mô phỏng, mỗi người cho vay bắt đầu với 10 triệu tVND. Yêu cầu chờ vốn tối đa 72 giờ, giữ chỗ tối đa 30 phút trong thời hạn cấp vốn và chuyển sang chờ hoàn nếu quá 24 giờ sau khi khóa. Tiền mẫu và chứng từ mẫu lưu trong SQLite. Ca Xưởng in Mộc có dữ liệu thực thu, chi phí và công nợ giả lập. Các mức điểm định tính và lãi suất là tham số minh họa cho demo.
+
+### Cấp vốn và giải ngân trên Stellar Testnet
+
+Chế độ `MOCK` vẫn dùng để thử luồng cục bộ. Bật `SETTLEMENT_MODE=TESTNET` trước khi tạo yêu cầu mới để thử giao dịch thật trên mạng thử nghiệm. Chuẩn bị một tài sản Stellar cổ điển mã `TVND`, triển khai SAC của tài sản, rồi triển khai hợp đồng `contracts/escrow` với địa chỉ SAC và khóa công khai Ed25519 của tài khoản xác thực Testnet. Điền `ESCROW_CONTRACT_ID`, `TESTNET_TVND_ISSUER` và `TESTNET_ESCROW_SIGNER` vào cấu hình API. API kiểm tra mạng, khóa xác thực và SAC trên hợp đồng.
+
+Mỗi bên kết nối ví Testnet riêng có XLM thử để trả phí và trustline TVND đúng nhà phát hành. Người cho vay cần đủ TVND và người vay cần đủ hạn mức của trustline để nhận. Sau khi người cho vay giữ chỗ, dùng **Ký ví cấp vốn vào Escrow**. Khi Stellar xác nhận, người vay tải lại và chọn **Ký ví nhận tiền giải ngân**. Trạng thái cuối và liên kết giao dịch xuất hiện sau khi API đối soát Testnet. Người vay có 24 giờ để ký nhận. Khi hết hạn, tiền trở về ví cấp vốn qua thao tác hoàn vốn của hợp đồng.
 
 ## 2. Bản đồ dự án (Dành cho cả nhóm Fintech và IT)
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Asset, Networks, StrKey } from '@stellar/stellar-sdk';
 import type { StellarNetwork } from '@stellar-p2p/shared';
 
 const envSchema = z.object({
@@ -13,6 +14,9 @@ const envSchema = z.object({
   ASSET_CODE: z.string().min(1).max(12).default('USDC'),
   ASSET_SAC_ID: z.string().optional().default(''),
   ASSET_DECIMALS: z.coerce.number().int().min(0).max(18).default(7),
+  SETTLEMENT_MODE: z.enum(['MOCK', 'TESTNET']).default('MOCK'),
+  TESTNET_TVND_ISSUER: z.string().default(''),
+  TESTNET_ESCROW_SIGNER: z.string().default(''),
 });
 
 export interface AppConfig {
@@ -27,6 +31,7 @@ export interface AppConfig {
   assetCode: string;
   assetSacId: string | null;
   assetDecimals: number;
+  testnetEscrow: { contractId: string; assetIssuer: string; signerSecret: string } | null;
 }
 
 export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -36,6 +41,12 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(
       `Unsupported STELLAR_NETWORK="${parsed.STELLAR_NETWORK}". Only TESTNET is permitted in MVP/demo environments.`
     );
+  }
+  const testnet = parsed.SETTLEMENT_MODE === 'TESTNET';
+  if (testnet && (!StrKey.isValidContract(parsed.ESCROW_CONTRACT_ID) ||
+      !StrKey.isValidEd25519PublicKey(parsed.TESTNET_TVND_ISSUER) ||
+      !StrKey.isValidEd25519SecretSeed(parsed.TESTNET_ESCROW_SIGNER))) {
+    throw new Error('Cần cấu hình hợp đồng, tổ chức phát hành TVND và khóa xác thực riêng cho Stellar Testnet.');
   }
 
   return {
@@ -47,8 +58,13 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     stellarHorizonUrl: parsed.STELLAR_HORIZON_URL,
     reputationContractId: parsed.REPUTATION_CONTRACT_ID || null,
     escrowContractId: parsed.ESCROW_CONTRACT_ID || null,
-    assetCode: parsed.ASSET_CODE,
-    assetSacId: parsed.ASSET_SAC_ID || null,
-    assetDecimals: parsed.ASSET_DECIMALS,
+    assetCode: testnet ? 'TVND' : parsed.ASSET_CODE,
+    assetSacId: testnet ? new Asset('TVND', parsed.TESTNET_TVND_ISSUER).contractId(Networks.TESTNET) : parsed.ASSET_SAC_ID || null,
+    assetDecimals: testnet ? 7 : parsed.ASSET_DECIMALS,
+    testnetEscrow: testnet ? {
+      contractId: parsed.ESCROW_CONTRACT_ID,
+      assetIssuer: parsed.TESTNET_TVND_ISSUER,
+      signerSecret: parsed.TESTNET_ESCROW_SIGNER,
+    } : null,
   };
 }

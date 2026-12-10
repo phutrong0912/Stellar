@@ -53,6 +53,11 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Sau đăng nhập, người vay xác minh ví Testnet bằng chữ ký SEP-53. Người vay chọn nhóm, thêm chứng từ, xem kết quả và tính hạn mức trước khi đăng yêu cầu trực tiếp từ hồ sơ đã xác minh.
 - Ca Xưởng in Mộc đi từ 5 chứng từ đến điểm 89/100, hạng A và hạn mức tham chiếu 7.940.000 tVND cho ba tháng. Kiểm thử tích hợp bao gồm ba nhóm hồ sơ, sai chữ ký, dùng lại nonce, thiếu chứng từ và vượt hạn mức.
 
+## Bằng chứng cấp vốn và giải ngân trên Stellar Testnet
+
+- Đã triển khai hợp đồng Escrow và SAC TVND trên Testnet. Người cho vay giữ chỗ và ký XDR khóa 3.000.000 TVND. Người vay dùng ví riêng ký nhận. API đối soát hai giao dịch và ghi trạng thái giải ngân. Số dư ví người cho vay giảm đúng gốc ở bước khóa, ví người vay tăng đúng gốc sau bước nhận.
+- Kiểm thử hợp đồng kiểm tra chữ ký của ví, chứng thực hết hạn hoặc sai điều khoản, ghi nhận trùng, giải ngân, hủy và hoàn vốn đúng ví. Chế độ mô phỏng vẫn qua kiểm thử tích hợp.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.

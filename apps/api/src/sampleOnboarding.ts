@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { endpoint, fail } from './sampleRouteSupport.js';
 import { sampleLoanRequestsRouter } from './sampleLoanRequests.js';
 import { requireAccount } from './accounts.js';
+import type { TestnetLoanEscrow } from './testnetLoanEscrow.js';
 import { evaluatedProfile, missingProfileDocuments, profileFor, profilePolicy, sampleProfilesInCatalog } from './sampleProfiles.js';
 import {
   sampleApplicantIds,
@@ -81,7 +82,9 @@ function serialize(record: StoredCase): SampleCase {
   };
 }
 
-export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legacyReviewerToken?: string): Router {
+export function sampleOnboardingRouter(
+  db: PrismaClient, now?: () => Date, legacyReviewerToken?: string, escrow?: TestnetLoanEscrow,
+): Router {
   const router = Router();
   const reviewerHash = legacyReviewerToken ? digest(legacyReviewerToken) : null;
   router.use((_req, res, next) => {
@@ -122,7 +125,7 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
   }
 
   async function getLoanActor(req: Request, intent?: PublicAccountRole, requireWallet = false) {
-    if (reviewerHash) return getOwned(req);
+    if (reviewerHash) return { ...await getOwned(req), walletAddress: null };
     const account = await requireAccount(db, req, ...(intent ? [intent] : ['BORROWER', 'LENDER'] as const));
     const loanRole = account.role as PublicAccountRole;
     if (loanRole === 'BORROWER') {
@@ -131,7 +134,7 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
       }
       const record = await db.sampleIntakeCase.findUnique({ where: { accountId: account.id } });
       if (!record) return fail(403, 'Cần hồ sơ mẫu đã xác minh.');
-      return { ...record, loanRole };
+      return { ...record, loanRole, walletAddress: account.walletAddress };
     }
     // The lending engine keeps a case foreign key for reservation and funding ownership.
     const record = await db.sampleIntakeCase.upsert({
@@ -146,7 +149,7 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
         status: 'LENDER_ACCOUNT',
       },
     });
-    return { ...record, loanRole };
+    return { ...record, loanRole, walletAddress: account.walletAddress };
   }
 
   async function changeCase(
@@ -176,7 +179,7 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
     if (record.version !== expected) fail(409, 'Hồ sơ đã thay đổi. Hãy tải lại trước khi tiếp tục.');
   }
 
-  router.use('/loan-requests', sampleLoanRequestsRouter(db, getLoanActor, now));
+  router.use('/loan-requests', sampleLoanRequestsRouter(db, getLoanActor, now, escrow));
 
   router.get('/catalog', (_req, res) => {
     res.json({ applicants: sampleProfilesInCatalog, documents, reviewEnabled: true } satisfies SampleCatalog);

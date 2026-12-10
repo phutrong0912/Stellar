@@ -50,3 +50,9 @@ stateDiagram-v2
 - Dùng số nguyên `i128` theo đơn vị nhỏ nhất của tài sản và `checked_*` để chống tràn số.
 - Lãi tổng cố định: `floor(principal * rate_bps * term_days / (10_000 * 365))`, phân bổ theo tỷ trọng phần gốc từng kỳ và dồn phần dư làm tròn vào kỳ cuối (đồng bộ 1-1 với hàm tính toán trong `packages/shared` để nhóm Fintech đối chiếu dễ dàng).
 - Chuyển token SAC và cập nhật trạng thái xảy ra trong cùng giao dịch (atomic); nếu chuyển token lỗi, toàn bộ giao dịch rollback.
+
+## Phạm vi hợp đồng đang triển khai trên Testnet
+
+Hợp đồng hiện nhận một khoản cấp đủ vốn. Sau khi giữ chỗ ngoài chuỗi, API cấp chứng thực `fund` loại Ed25519 có hạn ngắn, ràng buộc vào hợp đồng, mã khoản vay, hai ví, số tiền TVND và mã băm điều khoản. Ví người cho vay ký giao dịch `fund`. Bản ghi được ghi vào storage bền vững và hệ thống đối soát từ Testnet.
+
+Khi người vay chọn nhận vốn, API kiểm tra lại hồ sơ mẫu và cấp chứng thực riêng cho `accept`. Hợp đồng yêu cầu chữ ký của người vay, kiểm tra thời hạn 24 giờ và chuyển đủ vốn sang ví đã ghim. Người vay có thể ký hủy trước giải ngân để hoàn vốn vào đúng ví lender. Sau thời hạn, bất kỳ ai có thể gọi `refund` trực tiếp trên hợp đồng, tài sản luôn về đúng ví đã cấp. Hợp đồng chưa triển khai lịch trả nợ hoặc đọc SBT.

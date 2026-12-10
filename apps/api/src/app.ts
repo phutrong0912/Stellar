@@ -9,6 +9,8 @@ import type { PrismaClient } from '@prisma/client';
 import { sampleOnboardingRouter } from './sampleOnboarding.js';
 import { accountRouter } from './accounts.js';
 import { walletRouter } from './wallet.js';
+import { TestnetEscrowRpc } from './testnetEscrowRpc.js';
+import { TestnetLoanEscrow } from './testnetLoanEscrow.js';
 import type { AppConfig } from './config.js';
 
 export interface AppDependencies {
@@ -105,7 +107,10 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
     });
     app.use('/v1/auth', accountRouter(sampleDb));
     app.use('/v1/wallet', walletRouter(sampleDb, config.webOrigin));
-    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken));
+    const deployment = config.testnetEscrow;
+    const escrow = deployment ? new TestnetLoanEscrow(sampleDb,
+      new TestnetEscrowRpc(config.stellarRpcUrl, deployment.contractId, deployment.assetIssuer, deployment.signerSecret)) : undefined;
+    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken, escrow));
   }
 
   return app;

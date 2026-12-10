@@ -85,4 +85,11 @@ Hết hạn giữ chỗ khi vẫn trong hạn cấp vốn sẽ mở lại yêu c
 - `POST /:id/fund` nhận phiên bản yêu cầu, số tiền phải bằng toàn bộ gốc và xác nhận điều khoản của người giữ chỗ. API giảm số dư mẫu và ghi thời hạn xác nhận 24 giờ trong cùng giao dịch.
 - Khi đến hạn hoặc người vay hủy sau khi vốn được khóa, yêu cầu chuyển sang `REFUND_PENDING`. Hạn cấp vốn 72 giờ không đóng khoản đã khóa. Hồ sơ tiếp tục giữ giới hạn một khoản mở cho tới khi hoàn thành hoàn vốn.
 - `POST /:id/refund` nhận phiên bản yêu cầu và xác thực phiên đã khóa vốn. API hoàn toàn bộ gốc về số dư của định danh đã khóa, ghi thời điểm hoàn và chuyển sang `REFUNDED` trong cùng giao dịch. Xử lý lặp trả về kết quả đã ghi.
+
+## Giao dịch Escrow Testnet
+
+- Yêu cầu mới mang chế độ `MOCK` hoặc `TESTNET` cố định từ khi tạo. Người cho vay liên kết ví Testnet trước khi giữ chỗ trong chế độ Testnet.
+- `POST /v1/sample-onboarding/loan-requests/:id/chain/prepare` nhận `action` (`FUND`, `DISBURSE`, `CANCEL`, `REFUND`) và `expectedVersion`. Cấp vốn và nhận vốn yêu cầu `confirmTerms: true`. API trả XDR dành cho đúng ví, mã giao dịch dự kiến và hạn ký.
+- `POST /v1/sample-onboarding/loan-requests/:id/chain/submit` nhận `action` và XDR đã ký. API chỉ gửi khi mã giao dịch khớp giao dịch đã chuẩn bị và ví thuộc đúng bên giao dịch.
+- Tải lại danh sách để đối soát sổ cái. Số tiền và hai ví trên hợp đồng phải khớp điều khoản đã lưu. Sau khi xác nhận, API trả trạng thái, thời điểm và liên kết nhận diện giao dịch nếu giao dịch được gửi qua ứng dụng. Trạng thái gửi XDR chưa xác nhận việc chuyển tiền.
 - `GET /` trả thêm số dư mô phỏng và các khoản do phiên hiện tại khóa vốn. Bản ghi khóa/hoàn trong SQLite chỉ phục vụ mô phỏng.

@@ -8,6 +8,7 @@ import {
   type PublicAccountRole, type SampleLoanPreview, type SampleLoanOverview, type SampleLoanRequest, type SampleLoanStatus, type SampleLoanPurpose,
 } from '@stellar-p2p/shared';
 import { endpoint, fail } from './sampleRouteSupport.js';
+import { chainPrepareInput, chainSubmitInput, type TestnetLoanEscrow } from './testnetLoanEscrow.js';
 import { evaluatedProfile } from './sampleProfiles.js';
 
 type Actor = {
@@ -18,6 +19,7 @@ type Actor = {
   assessmentPolicy: string | null;
   updatedAt: Date;
   loanRole?: PublicAccountRole;
+  walletAddress?: string | null;
 };
 const loanTerms = z.object({
   principal: z.number().int().min(500_000).max(10_000_000).multipleOf(1_000),
@@ -28,6 +30,7 @@ const versionInput = z.object({ expectedVersion: z.number().int().positive() });
 const includeDetails = {
   borrower: { select: { name: true, applicantId: true, accountId: true, assessmentPolicy: true } },
   funding: true,
+  escrow: true,
 } as const;
 type StoredRequest = Prisma.SampleLoanRequestGetPayload<{ include: typeof includeDetails }>;
 type DraftTerms = Pick<z.infer<typeof draftInput>, 'principal' | 'termMonths'>;
@@ -68,6 +71,17 @@ function serialize(record: StoredRequest, actor: Actor): SampleLoanRequest {
     id: record.id, version: record.version, borrower: record.borrower.name,
     status: record.status as SampleLoanStatus, purpose: record.purpose as SampleLoanPurpose,
     principal: record.principal, termMonths: record.termMonths, annualRateBps: record.annualRateBps,
+    settlementMode: record.settlementMode === 'TESTNET' ? 'TESTNET' : 'MOCK',
+    escrow: record.escrow ? {
+      contractId: record.escrow.contractId,
+      fundedAt: record.escrow.fundedAt?.toISOString() ?? null,
+      acceptUntil: record.escrow.acceptUntil?.toISOString() ?? null,
+      disbursedAt: record.escrow.disbursedAt?.toISOString() ?? null,
+      refundedAt: record.escrow.refundedAt?.toISOString() ?? null,
+      fundHash: record.escrow.fundHash, disburseHash: record.escrow.disburseHash, refundHash: record.escrow.refundHash,
+      needsReconciliation: !record.escrow.disbursedAt && !record.escrow.refundedAt &&
+        Boolean(record.escrow.pendingHash && record.escrow.pendingUntil && record.escrow.pendingUntil.getTime() > Date.now()),
+    } : null,
     assessment: profile ? { score: profile.assessment.score, grade: profile.assessment.grade } : null,
     fundingDeadline: record.fundingDeadline?.toISOString() ?? null,
     reservationDeadline: record.reservationDeadline?.toISOString() ?? null,
@@ -87,11 +101,11 @@ const clearReservation = { reservedByCaseId: null, reservedAt: null, reservation
 
 async function refreshDeadlines(tx: Prisma.TransactionClient, now: Date) {
   await tx.sampleLoanRequest.updateMany({
-    where: { status: { in: ['OPEN_FOR_FUNDING', 'RESERVED'] }, fundingDeadline: { lte: now } },
+    where: { status: { in: ['OPEN_FOR_FUNDING', 'RESERVED'] }, fundingDeadline: { lte: now }, escrow: null },
     data: { status: 'EXPIRED', activeBorrowerKey: null, ...clearReservation, version: { increment: 1 } },
   });
   await tx.sampleLoanRequest.updateMany({
-    where: { status: 'RESERVED', fundingDeadline: { gt: now }, reservationDeadline: { lte: now } },
+    where: { status: 'RESERVED', fundingDeadline: { gt: now }, reservationDeadline: { lte: now }, escrow: null },
     data: { status: 'OPEN_FOR_FUNDING', ...clearReservation, version: { increment: 1 } },
   });
   await tx.sampleLoanRequest.updateMany({
@@ -105,9 +119,10 @@ function uniqueConflict(error: unknown): boolean {
 }
 
 export function sampleLoanRequestsRouter(
-  db: PrismaClient, getActor: (req: Request, intent?: PublicAccountRole, requireWallet?: boolean) => Promise<Actor>, clock = () => new Date(),
+  db: PrismaClient, getActor: (req: Request, intent?: PublicAccountRole, requireWallet?: boolean) => Promise<Actor>, clock = () => new Date(), escrow?: TestnetLoanEscrow,
 ): Router {
   const router = Router();
+  const settlementMode = escrow ? 'TESTNET' : 'MOCK';
   async function verifiedActor(req: Request, intent?: PublicAccountRole, requireWallet = false): Promise<Actor> {
     const actor = await getActor(req, intent, requireWallet);
     if (actor.loanRole !== 'LENDER' && actor.status !== 'VERIFIED') fail(403, 'Cần hồ sơ mẫu đã xác minh.');
@@ -127,6 +142,7 @@ export function sampleLoanRequestsRouter(
 
   router.get('/', endpoint(async (req, res) => {
     const actor = await verifiedActor(req);
+    await escrow?.reconcileFor(actor.id);
     const data = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const canBorrow = actor.loanRole !== 'LENDER';
@@ -137,13 +153,16 @@ export function sampleLoanRequestsRouter(
         }) : [],
         canLend ? tx.sampleLoanRequest.findMany({
           where: {
-            status: { in: ['OPEN_FOR_FUNDING', 'RESERVED'] },
+            status: { in: ['OPEN_FOR_FUNDING', 'RESERVED'] }, settlementMode,
             borrower: { accountId: actor.accountId ? { not: null } : null },
           },
           include: includeDetails, orderBy: { publishedAt: 'desc' },
         }) : [],
         canLend ? tx.sampleLoanRequest.findMany({
-          where: { funding: { lenderCaseId: actor.id } }, include: includeDetails,
+          where: { OR: [
+            { funding: { lenderCaseId: actor.id } },
+            { escrow: { lenderCaseId: actor.id, fundedAt: { not: null } } },
+          ] }, include: includeDetails,
           orderBy: { publishedAt: 'desc' },
         }) : [],
         canLend ? tx.sampleFundingWallet.findUnique({ where: { applicantId: actor.applicantId } }) : null,
@@ -153,6 +172,7 @@ export function sampleLoanRequestsRouter(
         marketplace: marketplace.map((record) => serialize(record, actor)),
         lending: lending.map((record) => serialize(record, actor)),
         availableSampleFunds: canLend ? wallet?.available ?? SAMPLE_WALLET_OPENING_BALANCE : 0,
+        testnet: escrow?.deployment ?? null,
         canPublish: canBorrow && certificateIsValid(actor, clock()) &&
           evaluatedProfile(actor.applicantId, 3, actor.assessmentPolicy)?.assessment.grade === 'A',
       } satisfies SampleLoanOverview;
@@ -184,7 +204,7 @@ export function sampleLoanRequestsRouter(
     const where = { borrowerCaseId_clientRequestId: { borrowerCaseId: actor.id, clientRequestId: draft.clientRequestId } };
     const record = await db.sampleLoanRequest.upsert({
       where,
-      create: { ...draft, borrowerCaseId: actor.id, annualRateBps },
+      create: { ...draft, borrowerCaseId: actor.id, annualRateBps, settlementMode },
       update: {}, include: includeDetails,
     }).catch((error: unknown) => {
       if (uniqueConflict(error)) return db.sampleLoanRequest.findUniqueOrThrow({ where, include: includeDetails });
@@ -203,6 +223,7 @@ export function sampleLoanRequestsRouter(
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const current = await owned(tx, id, actor);
+      if (current.settlementMode !== settlementMode) fail(409, 'Bản nháp này thuộc chế độ cấp vốn khác. Hãy tạo bản nháp mới.');
       if (current.publishedAt && current.status !== 'CANCELLED' && current.status !== 'EXPIRED') return current;
       if (current.status !== 'DRAFT' || current.version !== expectedVersion) fail(409, 'Bản nháp không còn ở trạng thái có thể đăng.');
       const now = clock();
@@ -227,12 +248,14 @@ export function sampleLoanRequestsRouter(
     const actor = await verifiedActor(req, 'LENDER');
     const id = requestId(req);
     const { expectedVersion } = versionInput.strict().parse(req.body);
+    await escrow?.reconcile(id);
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
-      if (!current || current.status === 'DRAFT' || Boolean(current.borrower.accountId) !== Boolean(actor.accountId)) {
+      if (!current || current.status === 'DRAFT' || current.settlementMode !== settlementMode || Boolean(current.borrower.accountId) !== Boolean(actor.accountId)) {
         return fail(404, 'Không tìm thấy yêu cầu đã đăng.');
       }
+      if (current.settlementMode === 'TESTNET' && !actor.walletAddress) fail(403, 'Hãy liên kết ví Stellar Testnet trước khi giữ chỗ.');
       if (sameIdentity(current, actor)) fail(403, 'Không thể giữ chỗ yêu cầu của cùng định danh.');
       if (current.status === 'RESERVED' && current.reservedByCaseId === actor.id &&
           current.version === expectedVersion + 1) return current;
@@ -256,6 +279,25 @@ export function sampleLoanRequestsRouter(
   }));
 
 
+  router.post('/:id/chain/prepare', endpoint(async (req, res) => {
+    if (!escrow) return fail(503, 'Chưa cấu hình Escrow trên Stellar Testnet.');
+    const actor = await verifiedActor(req);
+    const now = clock();
+    const result = await escrow.prepare(requestId(req), { ...actor, walletAddress: actor.walletAddress ?? null },
+      chainPrepareInput.parse(req.body), now, (request) => {
+        if (request.borrower.status !== 'VERIFIED' || validateTerms(request.borrower, request, now) !== request.annualRateBps) {
+          fail(409, 'Hồ sơ hoặc điều khoản vay chưa đủ điều kiện tại thời điểm kiểm tra.');
+        }
+      });
+    res.json(result);
+  }));
+
+  router.post('/:id/chain/submit', endpoint(async (req, res) => {
+    if (!escrow) return fail(503, 'Chưa cấu hình Escrow trên Stellar Testnet.');
+    const actor = await verifiedActor(req);
+    res.json(await escrow.submit(requestId(req), { ...actor, walletAddress: actor.walletAddress ?? null }, chainSubmitInput.parse(req.body)));
+  }));
+
   router.post('/:id/fund', endpoint(async (req, res) => {
     const actor = await verifiedActor(req, 'LENDER');
     const id = requestId(req);
@@ -267,6 +309,7 @@ export function sampleLoanRequestsRouter(
       await refreshDeadlines(tx, clock());
       const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
       if (!current || current.status === 'DRAFT') return fail(404, 'Không tìm thấy yêu cầu đã đăng.');
+      if (current.settlementMode !== 'MOCK') return fail(409, 'Khoản này cần giao dịch Stellar Testnet.');
       if (current.funding) {
         if (current.funding.lenderCaseId !== actor.id) fail(403, 'Yêu cầu đã có người khóa vốn.');
         if (current.principal !== principal) fail(409, 'Số tiền phải đúng bằng toàn bộ khoản vay.');
@@ -323,6 +366,7 @@ export function sampleLoanRequestsRouter(
       await refreshDeadlines(tx, clock());
       const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
       if (!current?.funding) return fail(404, 'Không tìm thấy khoản vốn đã khóa.');
+      if (current.settlementMode !== 'MOCK') return fail(409, 'Khoản này cần giao dịch Stellar Testnet.');
       const funding = current.funding;
       if (funding.lenderCaseId !== actor.id) fail(403, 'Chỉ phiên đã khóa vốn mới được nhận hoàn vốn mẫu.');
       if (current.status === 'REFUNDED') return current;
@@ -359,6 +403,7 @@ export function sampleLoanRequestsRouter(
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const current = await owned(tx, id, actor);
+      if (current.escrow) return fail(409, 'Hãy đối soát Stellar và dùng thao tác hủy của Escrow nếu đã cấp vốn.');
       if (current.status === 'CANCELLED' || current.status === 'REFUND_PENDING' || current.status === 'REFUNDED') return current;
       if (current.status === 'EXPIRED' || current.version !== expectedVersion) fail(409, 'Yêu cầu đã thay đổi. Hãy tải lại.');
       return tx.sampleLoanRequest.update({

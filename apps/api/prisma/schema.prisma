@@ -71,6 +71,7 @@ model SampleIntakeCase {
   loanRequests            SampleLoanRequest[] @relation("BorrowerRequests")
   reservations           SampleLoanRequest[] @relation("LenderReservations")
   funding                 SampleLoanFunding[]
+  testnetFunding          TestnetEscrow[]
 }
 
 model SampleIntakeDocument {
@@ -106,6 +107,7 @@ model SampleLoanRequest {
   clientRequestId       String
   activeBorrowerKey     String?          @unique
   status                String           @default("DRAFT")
+  settlementMode        String           @default("MOCK")
   version               Int              @default(1)
   purpose               String
   principal             Int
@@ -121,9 +123,34 @@ model SampleLoanRequest {
   reservedBy            SampleIntakeCase? @relation("LenderReservations", fields: [reservedByCaseId], references: [id])
 
   funding               SampleLoanFunding?
+  escrow                TestnetEscrow?
 
   @@unique([borrowerCaseId, clientRequestId])
   @@index([status, fundingDeadline])
+}
+
+model TestnetEscrow {
+  requestId       String           @id
+  loanKey         String           @unique
+  contractId      String
+  lenderCaseId    String
+  lenderAddress   String
+  borrowerAddress String
+  offerHash       String
+  fundedAt        DateTime?
+  acceptUntil     DateTime?
+  disbursedAt     DateTime?
+  refundedAt      DateTime?
+  fundHash        String?
+  disburseHash    String?
+  refundHash      String?
+  pendingHash     String?
+  pendingAction   String?
+  pendingUntil    DateTime?
+  request         SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  lender          SampleIntakeCase @relation(fields: [lenderCaseId], references: [id], onDelete: Restrict)
+
+  @@index([lenderCaseId])
 }
 
 model SampleFundingWallet {

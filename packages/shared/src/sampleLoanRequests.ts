@@ -1,6 +1,16 @@
 import type { TestLoanGrade } from './testLoanQuote.js';
 
-export type SampleLoanStatus = 'DRAFT' | 'OPEN_FOR_FUNDING' | 'RESERVED' | 'FUNDED' | 'REFUND_PENDING' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
+export type SampleLoanStatus = 'DRAFT' | 'OPEN_FOR_FUNDING' | 'RESERVED' | 'FUNDED' | 'DISBURSED' | 'REFUND_PENDING' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
+
+export const testnetEscrowActions = ['FUND', 'DISBURSE', 'CANCEL', 'REFUND'] as const;
+export type TestnetEscrowAction = typeof testnetEscrowActions[number];
+
+export interface TestnetEscrowDeployment {
+  contractId: string;
+  assetCode: 'TVND';
+  assetIssuer: string;
+  assetContractId: string;
+}
 
 export const sampleLoanPurposes = ['LIVING_EXPENSES', 'WORK_EXPENSES', 'BUSINESS_EXPENSES'] as const;
 export type SampleLoanPurpose = (typeof sampleLoanPurposes)[number];
@@ -19,6 +29,18 @@ export interface SampleLoanRequest {
   principal: number;
   termMonths: number;
   annualRateBps: number;
+  settlementMode: 'MOCK' | 'TESTNET';
+  escrow: {
+    contractId: string;
+    fundedAt: string | null;
+    acceptUntil: string | null;
+    disbursedAt: string | null;
+    refundedAt: string | null;
+    fundHash: string | null;
+    disburseHash: string | null;
+    refundHash: string | null;
+    needsReconciliation: boolean;
+  } | null;
   assessment: { score: number; grade: TestLoanGrade } | null;
   fundingDeadline: string | null;
   reservationDeadline: string | null;
@@ -39,6 +61,7 @@ export interface SampleLoanOverview {
   lending: SampleLoanRequest[];
   availableSampleFunds: number;
   canPublish: boolean;
+  testnet: TestnetEscrowDeployment | null;
 }
 
 export interface SampleLoanPreview {

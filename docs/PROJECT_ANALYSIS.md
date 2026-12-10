@@ -63,6 +63,10 @@ Theo mục 5 của PDF phản hồi Fintech, chỉ người đang giữ chỗ đ
 
 Mỗi định danh có số dư mẫu ban đầu 10.000.000 tVND. Phiên đã khóa vốn chủ động kích hoạt hoàn trên màn hình mẫu. Số dư, giao dịch khóa/hoàn và trạng thái được cập nhật trong cùng giao dịch SQLite. Ký bằng ví và giải ngân thuộc bước nối Stellar. Kiểm tra lại hạn mức trước giải ngân vẫn chờ Fintech xác nhận.
 
+### Kết nối Escrow Testnet
+
+Thiết lập một SAC từ tài sản giả lập TVND. Ứng dụng kiểm tra lại kết quả và hạn mức của ca mẫu trước khi bên cho vay khóa vốn và trước khi bên vay ký nhận. Khóa xác thực Testnet chỉ cấp chứng thực ngắn hạn cho bộ điều khoản ghim vào hợp đồng, ví và số tiền. SBT và quy trình thẩm định sản xuất cần hoàn thiện ở giai đoạn tiếp theo. Hợp đồng chuyển toàn bộ tài sản về đúng ví đã ghim khi giải ngân hoặc hoàn vốn. SQLite chỉ ghi nhận chuyển trạng thái sau khi đọc được dữ liệu hợp đồng.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).

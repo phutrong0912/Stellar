@@ -494,6 +494,8 @@ summary {
 
 .sample-loans .note p + p { margin-top: 6px; }
 .sample-loans .note .pill { margin: 0 0 0 4px; }
+.chain-receipts a { display: inline-block; margin: 6px 12px 0 0; }
+.chain-receipts p { margin-top: 6px; }
 .sample-loans .sample-loan-confirm { padding-top: 8px; }
 
 @media (max-width: 680px) {

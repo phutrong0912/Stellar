@@ -27,3 +27,7 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 - Trên Chromium, điều hướng hiển thị bốn cột ở 1440 px và hai cột ở 390 và 320 px. Trang không cuộn ngang ở các kích thước này và phím Tab hiển thị chỉ báo focus tại liên kết đầu tiên.
 - Đã thử đăng ký người vay và người cho vay, đăng nhập người duyệt, nộp và bổ sung chứng từ, xác minh và khôi phục hồ sơ sau khi đăng nhập lại. Kiểm tra tiếp từ đăng yêu cầu đến hoàn vốn qua ba phiên Chromium độc lập. API có kiểm thử riêng cho quyền truy cập và vòng đời phiên.
 - Kiểm tra luồng Xưởng in Mộc trên bản build với SQLite và ba phiên Chromium. Trình kiểm thử mô phỏng tiện ích ví, tạo chữ ký Ed25519 theo SEP-53 để API xác minh, nộp đủ năm chứng từ, duyệt, xem điểm 89/100 và đăng yêu cầu 3.000.000 tVND. Người cho vay nhìn thấy yêu cầu và hạng tín nhiệm. Trang với bảng kết quả và lịch trả mở ở 390 px không cuộn ngang ngoài vùng bảng.
+
+## Kiểm tra cấp vốn và giải ngân trên Testnet
+
+- Đã build và triển khai Escrow, dùng SAC TVND với hai tài khoản thử nghiệm có trustline riêng. Kịch bản API chạy từ liên kết ví và nộp hồ sơ qua đăng yêu cầu, giữ chỗ, ký cấp vốn và ký nhận. Kiểm tra sổ cái cho thấy vốn đã khóa rời ví lender, vẫn chưa có ở ví borrower cho đến khi giao dịch nhận được xác nhận. Kiểm tra sai vai ở hai bước ký. Báo cáo này xác nhận phần đầu P05. Trả nợ, SBT và nghiệm thu đầy đủ P04–P06 vẫn theo bảng lộ trình.

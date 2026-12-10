@@ -13,8 +13,8 @@ function run(command) {
 }
 
 const majorNode = Number.parseInt(process.versions.node.split('.')[0] ?? '0', 10);
-if (majorNode < 20) {
-  console.error(`[Setup] Cần Node.js >= 20. Phiên bản hiện tại: ${process.versions.node}`);
+if (majorNode < 22) {
+  console.error(`[Setup] Cần Node.js >= 22. Phiên bản hiện tại: ${process.versions.node}`);
   process.exit(1);
 }
 

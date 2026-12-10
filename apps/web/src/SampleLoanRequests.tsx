@@ -1,6 +1,7 @@
+import { getNetworkDetails, signTransaction } from '@stellar/freighter-api';
 import { useEffect, useRef, useState } from 'react';
 import {
-  sampleLoanPurposes, type PublicAccountRole, type SampleApplicantId, type SampleLoanOverview,
+  sampleLoanPurposes, STELLAR_TESTNET_PASSPHRASE, type TestnetEscrowAction, type PublicAccountRole, type SampleApplicantId, type SampleLoanOverview,
   type SampleLoanPreview, type SampleLoanPurpose, type SampleLoanRequest,
 } from '@stellar-p2p/shared';
 import { message, request } from './sampleApi.js';
@@ -13,17 +14,30 @@ const purposeLabels: Record<SampleLoanPurpose, string> = {
 };
 const statusLabels = {
   DRAFT: 'Bản nháp', OPEN_FOR_FUNDING: 'Chờ cấp vốn', RESERVED: 'Đang giữ chỗ',
-  FUNDED: 'Đã khóa vốn mẫu', REFUND_PENDING: 'Chờ hoàn vốn', REFUNDED: 'Đã hoàn vốn mẫu',
+  FUNDED: 'Đã khóa vốn mẫu', DISBURSED: 'Đã giải ngân', REFUND_PENDING: 'Chờ hoàn vốn', REFUNDED: 'Đã hoàn vốn mẫu',
   CANCELLED: 'Đã hủy', EXPIRED: 'Đã hết hạn',
 };
 
+const chainLabels: Partial<Record<SampleLoanRequest['status'], string>> = {
+  FUNDED: 'Đã khóa vốn trên Testnet',
+  DISBURSED: 'Stellar đã xác nhận giải ngân',
+  REFUNDED: 'Stellar đã xác nhận hoàn vốn',
+};
+
+function ReceiptLink({ hash, label }: { hash: string; label: string }) {
+  return <a target="_blank" rel="noreferrer" href={'https://stellar.expert/explorer/testnet/tx/' + hash}>{label}</a>;
+}
+
 function Details({ item }: { item: SampleLoanRequest }) {
+  const chain = item.escrow;
+  const isTestnet = item.settlementMode === 'TESTNET';
   return (
     <>
       <p><strong>{money.format(item.principal)} tVND</strong> · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
-      <p>{purposeLabels[item.purpose]} <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' ? 'pill pill-ok' : 'pill pill-neutral'}>{statusLabels[item.status]}</span></p>
+      <p>{purposeLabels[item.purpose]} <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' || item.status === 'DISBURSED' ? 'pill pill-ok' : 'pill pill-neutral'}>{(isTestnet && chainLabels[item.status]) || statusLabels[item.status]}</span></p>
       {item.assessment && <p>Tín nhiệm mẫu <strong>{item.assessment.score}/100 · Hạng {item.assessment.grade}</strong></p>}
-      {item.fundingDeadline && <p>Hạn cấp vốn <time dateTime={item.fundingDeadline}>{date.format(new Date(item.fundingDeadline))}</time></p>}
+      {item.fundingDeadline && (item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED') &&
+        <p>Hạn cấp vốn <time dateTime={item.fundingDeadline}>{date.format(new Date(item.fundingDeadline))}</time></p>}
       {item.funding && (
         <p>
           {item.funding.refundedAt ? 'Đã hoàn ' : item.status === 'REFUND_PENDING' ? 'Chờ hoàn ' : 'Đang khóa '}
@@ -35,6 +49,16 @@ function Details({ item }: { item: SampleLoanRequest }) {
             </time>
           </>}
         </p>
+      )}
+      {chain && (
+        <div className="chain-receipts">
+          {item.status === 'FUNDED' && chain.acceptUntil && <p>Hạn ký nhận vốn <time dateTime={chain.acceptUntil}>{date.format(new Date(chain.acceptUntil))}</time></p>}
+          {chain.needsReconciliation && <p>Giao dịch đã chuẩn bị hoặc chờ Stellar xác nhận. Dùng Tải lại yêu cầu vay để đối soát.</p>}
+          {chain.fundHash && <ReceiptLink hash={chain.fundHash} label="Giao dịch khóa vốn" />}
+          {chain.disburseHash && <ReceiptLink hash={chain.disburseHash} label="Giao dịch giải ngân" />}
+          {chain.refundHash && <ReceiptLink hash={chain.refundHash} label="Giao dịch hoàn vốn" />}
+          <a target="_blank" rel="noreferrer" href={'https://stellar.expert/explorer/testnet/contract/' + chain.contractId}>Xem hợp đồng Escrow</a>
+        </div>
       )}
       {item.reservationDeadline && <p>
         {item.isReservedByMe ? 'Bạn giữ chỗ đến' : 'Hạn giữ chỗ'}{' '}
@@ -59,6 +83,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [chainMessage, setChainMessage] = useState('');
   const pendingDraft = useRef<{ terms: string; id: string } | null>(null);
   const termsKey = amount.trim() + '/' + term;
   const currentPreview = preview?.key === termsKey ? preview.data : null;
@@ -78,6 +103,49 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
       setOverview(await request<SampleLoanOverview>(apiBase, route));
     } catch (err) {
       setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function actChain(item: SampleLoanRequest, action: TestnetEscrowAction) {
+    setBusy(true);
+    setError('');
+    setChainMessage('');
+    try {
+      const network = await getNetworkDetails();
+      if (network.error || network.networkPassphrase !== STELLAR_TESTNET_PASSPHRASE) {
+        throw new Error('Mở tiện ích ví và chuyển sang Stellar Testnet trước khi ký.');
+      }
+      const path = route + '/' + item.id + '/chain';
+      const prepared = await request<{ xdr: string; hash: string; address: string }>(apiBase, path + '/prepare', {
+        action, expectedVersion: item.version, ...(action === 'FUND' || action === 'DISBURSE' ? { confirmTerms: true } : {}),
+      });
+      setChainMessage('Kiểm tra giao dịch và xác nhận trong ví.');
+      const signed = await signTransaction(prepared.xdr, {
+        address: prepared.address, networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
+      });
+      if (signed.error || !signed.signedTxXdr || signed.signerAddress !== prepared.address) {
+        throw new Error('Ví chưa ký giao dịch bằng đúng địa chỉ đã liên kết.');
+      }
+      await request(apiBase, path + '/submit', { action, signedXdr: signed.signedTxXdr });
+      setChainMessage('Đã gửi lên Stellar Testnet. Đang đợi xác nhận trên sổ cái…');
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        if (attempt > 0) await new Promise((done) => setTimeout(done, 2_000));
+        const result = await request<SampleLoanOverview>(apiBase, route);
+        setOverview(result);
+        const updated = [...result.mine, ...result.lending, ...result.marketplace].find((row) => row.id === item.id);
+        const settled = action === 'FUND' ? updated?.escrow?.fundedAt : action === 'DISBURSE'
+          ? updated?.escrow?.disbursedAt : updated?.escrow?.refundedAt;
+        if (settled) {
+          setChainMessage('Stellar Testnet đã xác nhận giao dịch.');
+          return;
+        }
+      }
+      setChainMessage('Giao dịch đang chờ đối soát. Chọn Tải lại yêu cầu vay để kiểm tra.');
+    } catch (err) {
+      setChainMessage('');
+      setError(err instanceof Error ? err.message : message(err));
     } finally {
       setBusy(false);
     }
@@ -127,8 +195,15 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
         ? 'Chọn số tiền và kỳ hạn để xem hạn mức, lãi và số tiền phải trả trước khi đăng.'
         : 'Xem kết quả tín nhiệm mẫu và điều khoản trước khi giữ chỗ. Các thời hạn hiển thị theo giờ Việt Nam.'}</p>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
+      {chainMessage && <p role="status" className="note">{chainMessage}</p>}
+      {overview?.testnet && (
+        <div className="note">
+          <p>Cấp vốn dùng TVND thử nghiệm trên Stellar Testnet. Cả hai ví cần trustline TVND và XLM thử nghiệm để ký.</p>
+          <details><summary>Xem tài sản Testnet</summary><span className="wallet-address">Nhà phát hành {overview.testnet.assetIssuer}</span></details>
+        </div>
+      )}
       <div className="loan-toolbar">
-        {role === 'LENDER' && overview && <p role="status">Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
+        {role === 'LENDER' && overview && !overview.testnet && <p role="status">Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
         <button className="secondary" type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
       </div>
       {!overview && !error && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
@@ -196,7 +271,13 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
               })}>Đăng yêu cầu</button>
             </>
           )}
-          {(item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED' || item.status === 'FUNDED') && (
+          {item.settlementMode === 'TESTNET' && item.status === 'FUNDED' && (
+            <>
+              <button type="button" disabled={busy} onClick={() => void actChain(item, 'DISBURSE')}>Ký ví nhận tiền giải ngân</button>
+              <button className="secondary" type="button" disabled={busy} onClick={() => void actChain(item, 'CANCEL')}>Ký hủy và hoàn vốn</button>
+            </>
+          )}
+          {!item.escrow && (item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED' || item.status === 'FUNDED') && (
             <button className="secondary" type="button" disabled={busy} onClick={() => void act({
               path: `${route}/${item.id}/cancel`, body: { expectedVersion: item.version },
             })}>{item.status === 'FUNDED' ? 'Hủy và yêu cầu hoàn vốn' : 'Hủy yêu cầu'}</button>
@@ -216,13 +297,20 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
                 <input type="checkbox" checked={confirmed.includes(item.id)} onChange={(event) =>
                   setConfirmed((ids) => event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
                 }/>
-                Tôi xác nhận điều khoản và đồng ý khóa đủ vốn mẫu
+                {item.settlementMode === 'TESTNET' ? 'Tôi xác nhận điều khoản và đồng ý khóa đủ TVND vào Escrow' : 'Tôi xác nhận điều khoản và đồng ý khóa đủ vốn mẫu'}
               </label>
-              <button type="button" disabled={busy || !confirmed.includes(item.id) || overview.availableSampleFunds < item.principal}
-                onClick={() => void act({
-                  path: `${route}/${item.id}/fund`, body: { expectedVersion: item.version, principal: item.principal, confirmTerms: true },
-                })}>Khóa đủ vốn mẫu</button>
-              {overview.availableSampleFunds < item.principal && <p>Số dư mẫu không đủ.</p>}
+              {item.settlementMode === 'TESTNET' ? (
+                <button type="button" disabled={busy || !confirmed.includes(item.id)}
+                  onClick={() => void actChain(item, 'FUND')}>Ký ví cấp vốn vào Escrow</button>
+              ) : (
+                <>
+                  <button type="button" disabled={busy || !confirmed.includes(item.id) || overview.availableSampleFunds < item.principal}
+                    onClick={() => void act({
+                      path: `${route}/${item.id}/fund`, body: { expectedVersion: item.version, principal: item.principal, confirmTerms: true },
+                    })}>Khóa đủ vốn mẫu</button>
+                  {overview.availableSampleFunds < item.principal && <p>Số dư mẫu không đủ.</p>}
+                </>
+              )}
             </>
           )}
           {item.status === 'OPEN_FOR_FUNDING' && !item.belongsToMyIdentity && (
@@ -232,12 +320,15 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
           )}
         </article>
       ))}
-      {!!overview?.lending.length && <h3>Khoản bạn đã cấp vốn mẫu</h3>}
+      {!!overview?.lending.length && <h3>Khoản bạn đã cấp vốn</h3>}
       {overview?.lending.map((item) => (
         <article key={item.id} className="note">
           <p>{item.borrower}</p>
           <Details item={item} />
-          {item.status === 'REFUND_PENDING' && (
+          {item.status === 'REFUND_PENDING' && item.settlementMode === 'TESTNET' && (
+            <button type="button" disabled={busy} onClick={() => void actChain(item, 'REFUND')}>Ký ví nhận lại vốn</button>
+          )}
+          {item.status === 'REFUND_PENDING' && item.settlementMode === 'MOCK' && (
             <button type="button" disabled={busy} onClick={() => void act({
               path: `${route}/${item.id}/refund`, body: { expectedVersion: item.version },
             })}>Nhận hoàn vốn mẫu</button>
