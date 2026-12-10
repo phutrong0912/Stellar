@@ -10,6 +10,8 @@ Dự án kết nối người có nhu cầu vay vi mô ngắn hạn (sinh viên,
 
 ## 1. Hướng dẫn cài đặt và chạy nhanh trên Windows
 
+[Hướng dẫn cài Varial, chạy code và thử ca Xưởng in Mộc trên Testnet](docs/HUONG_DAN_DEMO_TESTNET.md).
+
 ### Yêu cầu duy nhất để chạy Web & API
 1. Cài **Node.js LTS (v22 trở lên)** từ [nodejs.org](https://nodejs.org/) (tải bản `.msi` cho Windows và bấm Next cho đến khi xong).
 2. Cài extension ví **Freighter** trên Chrome/Edge và bật chế độ **Testnet** (dùng để test đăng nhập & ký giao dịch sau này).
