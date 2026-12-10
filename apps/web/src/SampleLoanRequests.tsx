@@ -2,13 +2,15 @@ import { getNetworkDetails, signTransaction } from '@stellar/freighter-api';
 import { useEffect, useRef, useState } from 'react';
 import {
   sampleLoanPurposes, STELLAR_TESTNET_PASSPHRASE, type TestnetEscrowAction, type PublicAccountRole, type SampleApplicantId, type SampleLoanOverview,
-  type SampleLoanPreview, type SampleLoanPurpose, type SampleLoanRequest,
+  type SampleAssessment, type SampleLoanPreview, type SampleLoanPurpose, type SampleLoanRequest,
 } from '@stellar-p2p/shared';
 import { message, request } from './sampleApi.js';
+import { SamplePrepayment } from './SamplePrepayment.js';
 
 const route = '/loan-requests';
 const money = new Intl.NumberFormat('vi-VN');
 const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
+const historyDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 const purposeLabels: Record<SampleLoanPurpose, string> = {
   LIVING_EXPENSES: 'Chi phí sinh hoạt', WORK_EXPENSES: 'Chi phí công việc', BUSINESS_EXPENSES: 'Chi phí kinh doanh',
 };
@@ -37,6 +39,11 @@ function Details({ item }: { item: SampleLoanRequest }) {
     <>
       <p><strong>{money.format(item.principal)} tVND</strong> · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
       <p>{purposeLabels[item.purpose]} <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' || item.status === 'DISBURSED' || item.status === 'SETTLED' ? 'pill pill-ok' : 'pill pill-neutral'}>{(isTestnet && chainLabels[item.status]) || statusLabels[item.status]}</span></p>
+      {item.riskStatus === 'DEFAULT_REVIEW' && <p><span className="pill pill-err">Đang xem xét nợ xấu</span></p>}
+      {item.riskStatus === 'DEFAULTED' && <p><span className="pill pill-err">Đã xác nhận vỡ nợ</span></p>}
+      {item.status === 'REFUND_PENDING' && item.refundLimit !== null && (
+        <p>Đã dừng giải ngân vì hạn mức mới <strong>{money.format(item.refundLimit)} tVND</strong> thấp hơn số vốn đã khóa.</p>
+      )}
       {item.assessment && <p>Tín nhiệm mẫu <strong>{item.assessment.score}/100 · Hạng {item.assessment.grade}</strong></p>}
       {item.fundingDeadline && (item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED') &&
         <p>Hạn cấp vốn <time dateTime={item.fundingDeadline}>{date.format(new Date(item.fundingDeadline))}</time></p>}
@@ -55,6 +62,9 @@ function Details({ item }: { item: SampleLoanRequest }) {
       {chain && (
         <div className="chain-receipts">
           {item.status === 'FUNDED' && chain.acceptUntil && <p>Hạn ký nhận vốn <time dateTime={chain.acceptUntil}>{date.format(new Date(chain.acceptUntil))}</time></p>}
+          {item.status === 'REFUND_PENDING' && item.refundLimit !== null && chain.acceptUntil && Date.parse(chain.acceptUntil) > Date.now() && (
+            <p>Người vay có thể xác nhận hoàn ngay. Người cho vay có thể yêu cầu hoàn sau <time dateTime={chain.acceptUntil}>{date.format(new Date(chain.acceptUntil))}</time>.</p>
+          )}
           {chain.needsReconciliation && <p>Giao dịch đã chuẩn bị hoặc chờ Stellar xác nhận. Dùng Tải lại yêu cầu vay để đối soát.</p>}
           {chain.fundHash && <ReceiptLink hash={chain.fundHash} label="Giao dịch khóa vốn" />}
           {chain.disburseHash && <ReceiptLink hash={chain.disburseHash} label="Giao dịch giải ngân" />}
@@ -97,8 +107,12 @@ function RepaymentSchedule({ item, busy, onPay }: {
                 <td>{row.dueDate ? row.dueDate.split('-').reverse().join('/') : '—'}</td>
                 <td>{money.format(row.principal)}</td><td>{money.format(row.interest)}</td>
                 <td>{money.format(row.principal + row.interest)}</td>
-                <td>{row.transactionHash ? <ReceiptLink hash={row.transactionHash} label="Đã trả · Xem giao dịch" />
-                  : row.paidAt ? 'Đã trả' : 'Chưa trả'}</td>
+                <td>
+                  {row.paidAt
+                    ? <>Đã trả <time dateTime={row.paidAt}>{date.format(new Date(row.paidAt))}</time></>
+                    : 'Chưa trả'}
+                  {row.transactionHash && <> · <ReceiptLink hash={row.transactionHash} label="Xem giao dịch" /></>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -114,10 +128,32 @@ function RepaymentSchedule({ item, busy, onPay }: {
   );
 }
 
-export function SampleLoanRequests({ apiBase, role, applicantId }: {
+function RepaymentHistory({ loans }: { loans: { item: SampleLoanRequest; settledAt: string }[] }) {
+  return (
+    <section className="repayment-history" aria-labelledby="repayment-history-heading">
+      <h3 id="repayment-history-heading">Lịch sử hoàn trả</h3>
+      {loans.length
+        ? <p>Hồ sơ lưu các khoản đã tất toán để làm dữ liệu cho lần đánh giá tín nhiệm tiếp theo.</p>
+        : <p>Chưa có khoản vay tất toán. Lịch sử hoàn trả sẽ xuất hiện sau khi Stellar xác nhận bạn đã trả đủ.</p>}
+      {loans.map(({ item, settledAt }) => (
+        <details key={item.id} className="note">
+          <summary>
+            {money.format(item.principal)} TVND · {purposeLabels[item.purpose]} · Tất toán ngày{' '}
+            <time dateTime={settledAt}>{historyDate.format(new Date(settledAt))}</time>
+          </summary>
+          {item.riskStatus === 'DEFAULTED' && <p>Khoản này đã từng được xác nhận vỡ nợ.</p>}
+          <RepaymentSchedule item={item} busy={false} />
+        </details>
+      ))}
+    </section>
+  );
+}
+
+export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }: {
   apiBase: string;
   role: PublicAccountRole;
   applicantId?: SampleApplicantId;
+  onAssessment?: (assessment: SampleAssessment | null) => void;
 }) {
   const [overview, setOverview] = useState<SampleLoanOverview>();
   const [amount, setAmount] = useState('3000000');
@@ -133,11 +169,20 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
   const pendingDraft = useRef<{ terms: string; id: string } | null>(null);
   const termsKey = amount.trim() + '/' + term;
   const currentPreview = preview?.key === termsKey ? preview.data : null;
+  const repaymentHistory = (overview?.mine ?? []).flatMap((item) => {
+    const settledAt = item.escrow?.settledAt;
+    return item.settlementMode === 'TESTNET' && item.status === 'SETTLED' && settledAt ? [{ item, settledAt }] : [];
+  }).sort((first, second) => second.settledAt.localeCompare(first.settledAt));
+  const completedIds = new Set(repaymentHistory.map(({ item }) => item.id));
   const ongoing = overview?.mine.some((item) => (
     item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED' || item.status === 'FUNDED' ||
     item.status === 'DISBURSED' || item.status === 'REFUND_PENDING'
   ));
   const canCreateDraft = overview?.canPublish && !ongoing;
+
+  useEffect(() => {
+    if (overview) onAssessment?.(overview.assessment);
+  }, [overview, onAssessment]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -152,6 +197,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
     try {
       if (action) await request<SampleLoanRequest>(apiBase, action.path, action.body);
       setOverview(await request<SampleLoanOverview>(apiBase, route));
+      setPreview(null);
     } catch (err) {
       setError(message(err));
     } finally {
@@ -163,6 +209,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
     setBusy(true);
     setError('');
     setChainMessage('');
+    setPreview(null);
     try {
       const network = await getNetworkDetails();
       if (network.error || network.networkPassphrase !== STELLAR_TESTNET_PASSPHRASE) {
@@ -202,6 +249,9 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
     } catch (err) {
       setChainMessage('');
       setError(err instanceof Error ? err.message : message(err));
+      if (action === 'DISBURSE') {
+        await request<SampleLoanOverview>(apiBase, route).then(setOverview).catch(() => undefined);
+      }
     } finally {
       setBusy(false);
     }
@@ -219,6 +269,11 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
     try {
       const data = await request<SampleLoanPreview>(apiBase, route + '/quote', { principal, termMonths: Number(term) });
       setPreview({ key: termsKey, data });
+      setOverview((current) => current ? {
+        ...current,
+        savedLimits: [...current.savedLimits.filter((row) => row.termMonths !== data.savedLimit.termMonths), data.savedLimit]
+          .sort((a, b) => a.termMonths - b.termMonths),
+      } : current);
     } catch (err) {
       setError(message(err));
     } finally {
@@ -253,6 +308,9 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
         : 'Xem kết quả tín nhiệm mẫu và điều khoản trước khi giữ chỗ. Các thời hạn hiển thị theo giờ Việt Nam.'}</p>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
       {chainMessage && <p role="status" className="note">{chainMessage}</p>}
+      {!!overview?.assessment?.repaymentHistory?.overdueDays && (
+        <p className="note">Bạn có kỳ trả nợ quá hạn. Mở lịch trả gốc và lãi bên dưới để thanh toán kỳ còn thiếu.</p>
+      )}
       {overview?.testnet && (
         <div className="note">
           <p>Cấp vốn dùng TVND thử nghiệm trên Stellar Testnet. Cả hai ví cần trustline TVND và XLM thử nghiệm để ký.</p>
@@ -264,7 +322,20 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
         <button className="secondary" type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
       </div>
       {!overview && !error && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
-      {role === 'BORROWER' && overview && <h3>Yêu cầu của bạn</h3>}
+      {role === 'BORROWER' && overview && <RepaymentHistory loans={repaymentHistory} />}
+      {role === 'BORROWER' && !!overview?.savedLimits.length && (
+        <details className="note">
+          <summary>Hạn mức đã tính theo kỳ hạn</summary>
+          <ul>{overview.savedLimits.map((item) => (
+            <li key={item.termMonths}>
+              {item.termMonths} tháng · <strong>{item.estimatedLimit === null ? 'Chưa có hạn mức' : money.format(item.estimatedLimit) + ' tVND'}</strong>
+              {' · '}Hạng {item.grade} lúc tính · <time dateTime={item.calculatedAt}>{date.format(new Date(item.calculatedAt))}</time>
+            </li>
+          ))}</ul>
+          <p>Chọn kỳ hạn và tính lại để lấy hạn mức theo hồ sơ hiện tại.</p>
+        </details>
+      )}
+      {role === 'BORROWER' && overview && <h3>{canCreateDraft ? 'Tạo yêu cầu vay' : 'Yêu cầu của bạn'}</h3>}
       {canCreateDraft ? (
         <form className="loan-draft-form" onSubmit={(event) => { event.preventDefault(); void calculate(); }}>
           <label>Số tiền vay mẫu (tVND)<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
@@ -283,6 +354,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
       ) : role === 'BORROWER' && overview && !ongoing && <p>Hồ sơ này chưa có chứng nhận mẫu còn hạn để đăng vay.</p>}
       {currentPreview && canCreateDraft && (
         <div className="quote-preview" aria-live="polite">
+          <p>Hạn mức dựa trên dòng tiền, kỳ hạn và hạng {currentPreview.assessment.grade} ({currentPreview.assessment.score}/100).</p>
           <dl>
             <div><dt>Hạn mức theo kỳ hạn</dt><dd>{currentPreview.estimatedLimit === null ? 'Chưa có' : money.format(currentPreview.estimatedLimit) + ' tVND'}</dd></div>
             <div><dt>Dòng tiền còn lại mỗi tháng</dt><dd>{money.format(currentPreview.remainingCash)} tVND</dd></div>
@@ -312,10 +384,16 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
           )}
         </div>
       )}
-      {overview?.mine.map((item) => (
+      {overview?.mine.filter((item) => !completedIds.has(item.id)).map((item) => (
         <article key={item.id} className="note">
           <Details item={item} />
           <RepaymentSchedule item={item} busy={busy} onPay={(installment) => void actChain(item, 'REPAY', installment)} />
+          {item.status === 'DISBURSED' && item.settlementMode === 'TESTNET' && item.escrow?.installments.length === item.termMonths && (
+            <>
+              <SamplePrepayment apiBase={apiBase} loanId={item.id} />
+              <p><a href="#co-cau-no">Đề xuất cơ cấu nợ</a></p>
+            </>
+          )}
           {item.status === 'DRAFT' && overview.canPublish && (
             <>
               <label className="sample-loan-confirm">
@@ -334,6 +412,9 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
               <button type="button" disabled={busy} onClick={() => void actChain(item, 'DISBURSE')}>Ký ví nhận tiền giải ngân</button>
               <button className="secondary" type="button" disabled={busy} onClick={() => void actChain(item, 'CANCEL')}>Ký hủy và hoàn vốn</button>
             </>
+          )}
+          {item.escrow && item.status === 'REFUND_PENDING' && item.refundLimit !== null && (
+            <button className="secondary" type="button" disabled={busy} onClick={() => void actChain(item, 'CANCEL')}>Ký xác nhận hoàn vốn cho người cho vay</button>
           )}
           {!item.escrow && (item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED' || item.status === 'FUNDED') && (
             <button className="secondary" type="button" disabled={busy} onClick={() => void act({
@@ -369,9 +450,15 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
                   {overview.availableSampleFunds < item.principal && <p>Số dư mẫu không đủ.</p>}
                 </>
               )}
+              <button className="secondary" type="button" disabled={busy || item.escrow?.needsReconciliation}
+                onClick={() => void act({ path: `${route}/${item.id}/reserve/release`, body: { expectedVersion: item.version } })}>
+                Hủy giữ chỗ
+              </button>
+              {item.escrow?.needsReconciliation && <p>Chờ giao dịch khóa vốn được đối soát hoặc hết hiệu lực trước khi hủy giữ chỗ.</p>}
             </>
           )}
           {item.status === 'OPEN_FOR_FUNDING' && !item.belongsToMyIdentity && (
+            item.reservationUsed ? <p>Bạn đã dùng lượt giữ chỗ cho yêu cầu này.</p> :
             <button type="button" disabled={busy} onClick={() => void act({
               path: `${route}/${item.id}/reserve`, body: { expectedVersion: item.version },
             })}>Giữ chỗ</button>
@@ -384,8 +471,10 @@ export function SampleLoanRequests({ apiBase, role, applicantId }: {
           <p>{item.borrower}</p>
           <Details item={item} />
           <RepaymentSchedule item={item} busy={busy} />
+          {item.status === 'DISBURSED' && item.settlementMode === 'TESTNET' && <p><a href="#co-cau-no">Xem đề xuất cơ cấu nợ</a></p>}
           {item.status === 'REFUND_PENDING' && item.settlementMode === 'TESTNET' && (
-            <button type="button" disabled={busy} onClick={() => void actChain(item, 'REFUND')}>Ký ví nhận lại vốn</button>
+            <button type="button" disabled={busy || (!!item.escrow?.acceptUntil && Date.parse(item.escrow.acceptUntil) > Date.now())}
+              onClick={() => void actChain(item, 'REFUND')}>Ký ví nhận lại vốn</button>
           )}
           {item.status === 'REFUND_PENDING' && item.settlementMode === 'MOCK' && (
             <button type="button" disabled={busy} onClick={() => void act({

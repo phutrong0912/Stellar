@@ -1,4 +1,5 @@
 import type { TestLoanGrade } from './testLoanQuote.js';
+import type { SampleAssessment } from './sampleOnboarding.js';
 
 export type SampleLoanStatus = 'DRAFT' | 'OPEN_FOR_FUNDING' | 'RESERVED' | 'FUNDED' | 'DISBURSED' | 'SETTLED' | 'REFUND_PENDING' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
 
@@ -25,10 +26,12 @@ export interface SampleLoanRequest {
   version: number;
   borrower: string;
   status: SampleLoanStatus;
+  riskStatus?: 'DEFAULT_REVIEW' | 'DEFAULTED';
   purpose: SampleLoanPurpose;
   principal: number;
   termMonths: number;
   annualRateBps: number;
+  refundLimit: number | null;
   settlementMode: 'MOCK' | 'TESTNET';
   escrow: {
     contractId: string;
@@ -62,6 +65,7 @@ export interface SampleLoanRequest {
   isMine: boolean;
   belongsToMyIdentity: boolean;
   isReservedByMe: boolean;
+  reservationUsed?: boolean;
 }
 
 export interface SampleLoanOverview {
@@ -69,11 +73,46 @@ export interface SampleLoanOverview {
   marketplace: SampleLoanRequest[];
   lending: SampleLoanRequest[];
   availableSampleFunds: number;
+  assessment: SampleAssessment | null;
+  savedLimits: SampleSavedLoanLimit[];
   canPublish: boolean;
   testnet: TestnetEscrowDeployment | null;
 }
 
+export interface SampleSavedLoanLimit {
+  termMonths: number;
+  estimatedLimit: number | null;
+  score: number;
+  grade: TestLoanGrade;
+  calculatedAt: string;
+}
+
+export interface SampleDefaultReview {
+  requestId: string;
+  version: number;
+  borrower: string;
+  status: 'DEFAULT_REVIEW' | 'DEFAULTED';
+  overdueDays: number;
+  outstandingPrincipal: number;
+  outstandingInterest: number;
+  reconciliation: 'CHECKED' | 'UNAVAILABLE';
+  repaymentPending: boolean;
+  review: { by: string; at: string; note: string; current: boolean } | null;
+  confirmation: { by: string; at: string; note: string; principal: number; overdueDays: number } | null;
+  installments: {
+    number: number;
+    principal: number;
+    interest: number;
+    dueDate: string;
+    paidAt: string | null;
+    overdueDays: number;
+    transactionHash: string | null;
+  }[];
+}
+
 export interface SampleLoanPreview {
+  assessment: Pick<SampleAssessment, 'score' | 'grade'>;
+  savedLimit: SampleSavedLoanLimit;
   estimatedLimit: number | null;
   remainingCash: number;
   maxMonthlyPayment: number;

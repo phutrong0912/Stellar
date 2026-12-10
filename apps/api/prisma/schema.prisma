@@ -27,11 +27,16 @@ model Account {
   username     String           @unique
   passwordHash String
   role         String
+  riskManager  Boolean          @default(false)
   walletAddress String?          @unique
   createdAt    DateTime         @default(now())
   sessions     AccountSession[]
   intakeCase   SampleIntakeCase?
   walletChallenge WalletChallenge?
+  defaultReviews SampleDefaultDecision[] @relation("DefaultReviewer")
+  defaultApprovals SampleDefaultDecision[] @relation("DefaultApprover")
+  reserveApprovals SampleReserveClaim[]
+  reserveBatches SampleReserveBatch[]
 }
 
 model WalletChallenge {
@@ -59,6 +64,7 @@ model SampleIntakeCase {
   account                 Account?               @relation(fields: [accountId], references: [id], onDelete: Restrict)
   applicantId             String
   assessmentPolicy        String?
+  incomeEvidence          String?
   name                    String
   segment                 String
   status                  String                 @default("DRAFT")
@@ -69,9 +75,22 @@ model SampleIntakeCase {
   documents               SampleIntakeDocument[]
   events                  SampleIntakeEvent[]
   loanRequests            SampleLoanRequest[] @relation("BorrowerRequests")
+  loanLimits              SampleLoanLimit[]
   reservations           SampleLoanRequest[] @relation("LenderReservations")
   funding                 SampleLoanFunding[]
   testnetFunding          TestnetEscrow[]
+}
+
+model SampleLoanLimit {
+  borrowerCaseId String
+  termMonths     Int
+  estimatedLimit Int?
+  score          Int
+  grade          String
+  calculatedAt   DateTime
+  borrower       SampleIntakeCase @relation(fields: [borrowerCaseId], references: [id], onDelete: Cascade)
+
+  @@id([borrowerCaseId, termMonths])
 }
 
 model SampleIntakeDocument {
@@ -113,6 +132,7 @@ model SampleLoanRequest {
   principal             Int
   termMonths            Int
   annualRateBps         Int
+  refundLimit           Int?
   publishedAt           DateTime?
   fundingDeadline       DateTime?
   reservedByCaseId      String?
@@ -124,9 +144,110 @@ model SampleLoanRequest {
 
   funding               SampleLoanFunding?
   escrow                TestnetEscrow?
+  defaultDecision       SampleDefaultDecision?
+  reserveClaim          SampleReserveClaim?
+  reservationAttempts   SampleReservationAttempt[]
+  prepaymentRevisions   SamplePrepaymentRevision[]
+  restructureProposals  SampleRestructureProposal[]
 
   @@unique([borrowerCaseId, clientRequestId])
   @@index([status, fundingDeadline])
+}
+
+model SampleRestructureProposal {
+  id                    String @id @default(uuid())
+  requestId             String
+  clientRequestId       String
+  activeKey             String? @unique
+  ledgerFingerprint     String
+  kind                  String
+  note                  String
+  scheduleBefore        String
+  scheduleProposed      String
+  historyAtProposal     String
+  historyAtApplication String?
+  proposedAt            DateTime
+  borrowerConfirmedAt   DateTime?
+  lenderConfirmedAt     DateTime?
+  managerConfirmedAt    DateTime?
+  managerAccountId      String?
+  appliedAt             DateTime?
+  appliedRevision       Int?
+  supersededAt          DateTime?
+  loan                  SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, clientRequestId])
+  @@unique([requestId, appliedRevision])
+  @@index([requestId, proposedAt])
+}
+
+model SamplePrepaymentRevision {
+  requestId       String
+  version         Int
+  clientRequestId String?
+  scheduleData    String
+  paymentData     String?
+  createdAt       DateTime @default(now())
+  request         SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, version])
+  @@unique([requestId, clientRequestId])
+}
+
+model SampleReservationAttempt {
+  requestId  String
+  lenderKey  String
+  reservedAt DateTime
+  request    SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, lenderKey])
+}
+
+model SampleDefaultDecision {
+  requestId            String            @id
+  reviewedById         String
+  reviewVersion        Int
+  reviewedAt           DateTime
+  reviewNote           String
+  confirmedById        String?
+  confirmedAt          DateTime?
+  confirmationNote     String?
+  confirmedPrincipal   Int?
+  confirmedOverdueDays Int?
+  loan                 SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  reviewer             Account           @relation("DefaultReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  approver             Account?          @relation("DefaultApprover", fields: [confirmedById], references: [id], onDelete: Restrict)
+}
+
+model SampleReserveFund {
+  id      Int @id
+  balance Int
+}
+
+model SampleReserveClaim {
+  requestId        String @id
+  month            String
+  approvedAt       DateTime
+  approvedById     String
+  approvedPrincipal Int
+  paidAmount       Int?
+  principalAtPayout Int?
+  batchMonth       String?
+  loan             SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  approver         Account @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+  batch            SampleReserveBatch? @relation(fields: [batchMonth], references: [month], onDelete: Restrict)
+
+  @@index([month, batchMonth])
+}
+
+model SampleReserveBatch {
+  month         String @id
+  paidAt        DateTime
+  paidById      String
+  balanceBefore Int
+  balanceAfter  Int
+  executor      Account @relation(fields: [paidById], references: [id], onDelete: Restrict)
+  claims        SampleReserveClaim[]
 }
 
 model TestnetEscrow {

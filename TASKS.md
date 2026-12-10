@@ -63,6 +63,17 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Hợp đồng `p2p-escrow-v2` cố định danh sách gốc và lãi. Người vay ký lần lượt từng kỳ. Khi Stellar xác nhận kỳ cuối, hai bên thấy đã tất toán và giới hạn khoản đang mở được giải phóng.
 - Khoản Xưởng in Mộc đã trả 3 kỳ trên Testnet, tổng 3.060.199 TVND gồm 3.000.000 gốc và 60.199 lãi. Đã đối chiếu đủ ba biên nhận, số dư hai ví và trạng thái `SETTLED`.
 - Kiểm thử hợp đồng gồm từ chối trả sai kỳ, trả trùng, chữ ký sai quyền, chuyển không đủ số dư, sai lịch gốc và tất toán sau khi trả đủ.
+- Theo mục 3.3.1 của báo cáo Fintech, màn hình tạo yêu cầu vay lấy lịch sử hoàn trả từ các khoản Testnet đã đối soát tất toán của người vay. Ca Xưởng in Mộc hiển thị đủ ba thời điểm trả, ba biên nhận và biểu mẫu cho yêu cầu tiếp theo.
+- Hồ sơ, báo giá và điều kiện khoản vay mới dùng điểm tính lại theo lịch sử kỳ trả đã đối soát. Kiểm thử ca đã trả bù đúng quy tắc giữ kỳ trễ trong mẫu số. Chứng nhận SBT còn theo lộ trình.
+- Điểm tính lại cả khi có kỳ đang quá hạn. Kiểm tra mốc qua ngày theo giờ Việt Nam, ngày quá hạn 30 và 31, chặn yêu cầu vay mới và phục hồi điểm khắc phục sau khi trả bù.
+- Hàng chờ người duyệt thể hiện `DEFAULT_REVIEW` từ ngày quá hạn thứ 91. Người duyệt có dữ liệu dư nợ, lịch sử trả và tình trạng đối soát để thẩm định.
+- Người duyệt gửi kết quả thẩm định và quản lý rủi ro xác nhận `DEFAULTED` sau đối soát. Quyết định lưu tác nhân, thời điểm, lý do và dư gốc.
+- Quỹ dự phòng mô phỏng duyệt từng khoản đã xác nhận vỡ nợ, phân bổ theo đợt tháng và lưu số dư, lịch sử chi trong SQLite. Kiểm tra mốc chốt tháng giờ Việt Nam, phân bổ thiếu quỹ và chống chi trùng.
+- Màn hình thẩm định ghi nhận tỷ lệ xác minh nguồn thu từng tháng. Báo giá lưu hạn mức riêng theo kỳ hạn, dùng số liệu đã xác minh và hỗ trợ tải lại kết quả đã tính.
+- Khoản đã khóa vốn được kiểm tra hạn mức theo điều khoản đã ký. Hạn mức giảm dưới tiền vay chặn giải ngân và chuyển chờ hoàn toàn bộ vốn.
+- Người cho vay có thể nhả lượt giữ chỗ trước khi khóa vốn. Mỗi định danh có một lượt cho mỗi yêu cầu vay, kể cả khi đã hủy hoặc hết hạn.
+- Mô phỏng trả trước một phần theo thứ tự Fintech, tính lãi ngoài kỳ theo Actual/365 và lưu lịch ban đầu cùng các lịch đã tính lại. Thanh toán từng phần trên Stellar còn theo lộ trình.
+- Cơ cấu nợ mô phỏng yêu cầu người vay, người đã cấp vốn và quản lý rủi ro xác nhận. Lịch mới áp dụng sau xác nhận thứ ba, lịch trước cơ cấu và lịch sử quá hạn vẫn lưu.
 
 ## Bằng chứng P01
 

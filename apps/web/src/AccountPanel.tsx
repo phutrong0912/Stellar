@@ -6,6 +6,7 @@ export const roleLabels: Record<AccountRole, string> = {
   BORROWER: 'Người vay',
   LENDER: 'Người cho vay',
   REVIEWER: 'Người duyệt',
+  RISK_MANAGER: 'Quản lý rủi ro',
 };
 
 const roleDescriptions = {
@@ -45,7 +46,7 @@ export function AccountPanel({ apiBase, onSignedIn }: { apiBase: string; onSigne
           onClick={() => { setMode('register'); setError(''); }}>Đăng ký</button>
       </div>
       <h2 id="account-title">{mode === 'login' ? 'Đăng nhập vào Stellar' : 'Tạo tài khoản'}</h2>
-      {mode === 'login' && <p>Tài khoản người vay, người cho vay và người duyệt đều đăng nhập tại đây.</p>}
+      {mode === 'login' && <p>Đăng nhập bằng tài khoản người vay, người cho vay hoặc tài khoản nhân viên được cấp.</p>}
       <form onSubmit={(event) => void submit(event)}>
         {mode === 'register' && (
           <fieldset className="role-options">

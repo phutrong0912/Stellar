@@ -39,8 +39,9 @@ function sessionHash(req: Request) {
   return token && /^[0-9a-f]{64}$/.test(token) ? digest(token) : null;
 }
 
-function publicAccount(record: { id: string; username: string; role: string; walletAddress: string | null }): Account {
-  return { id: record.id, username: record.username, role: record.role as AccountRole, walletAddress: record.walletAddress };
+function publicAccount(record: { id: string; username: string; role: string; riskManager: boolean; walletAddress: string | null }): Account {
+  const role = record.role === 'REVIEWER' && record.riskManager ? 'RISK_MANAGER' : record.role as AccountRole;
+  return { id: record.id, username: record.username, role, walletAddress: record.walletAddress };
 }
 
 export async function requireAccount(db: PrismaClient, req: Request, ...roles: AccountRole[]) {
@@ -56,15 +57,16 @@ export async function requireAccount(db: PrismaClient, req: Request, ...roles: A
   return account;
 }
 
-export async function createReviewer(db: PrismaClient, name: string, secret: string) {
+export async function createReviewer(db: PrismaClient, name: string, secret: string, role: 'REVIEWER' | 'RISK_MANAGER' = 'REVIEWER') {
   return db.account.create({
     data: {
       username: username.parse(name),
       passwordHash: await hashPassword(password.parse(secret)),
       role: 'REVIEWER',
+      riskManager: role === 'RISK_MANAGER',
     },
-    select: { id: true, username: true, role: true },
-  });
+    select: { id: true, username: true },
+  }).then((account) => ({ ...account, role }));
 }
 
 export function accountRouter(db: PrismaClient) {

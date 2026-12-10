@@ -6,7 +6,11 @@ import { endpoint, fail } from './sampleRouteSupport.js';
 import { sampleLoanRequestsRouter } from './sampleLoanRequests.js';
 import { requireAccount } from './accounts.js';
 import type { TestnetLoanEscrow } from './testnetLoanEscrow.js';
-import { evaluatedProfile, missingProfileDocuments, profileFor, profilePolicy, sampleProfilesInCatalog } from './sampleProfiles.js';
+import { evaluatedProfile, incomeEvidenceReport, missingProfileDocuments, profileFor, profilePolicy, sampleProfilesInCatalog } from './sampleProfiles.js';
+import { getRepaymentEvidence, type RepaymentEvidence } from './sampleRepaymentEvidence.js';
+import { decideDefault, listDefaultReviews } from './sampleDefaultReviews.js';
+import { approveReserveClaim, payReserveBatch, reserveOverview } from './sampleReserveFund.js';
+import { confirmRestructure, listRestructures, proposeRestructure, restructureInput } from './sampleRestructuring.js';
 import {
   sampleApplicantIds,
   sampleDocumentIds,
@@ -33,9 +37,17 @@ const documents: SampleCatalog['documents'] = [
 ];
 
 const versionInput = z.object({ expectedVersion: z.number().int().positive().max(2_147_483_646) });
+const incomeMoney = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const incomeMonths = z.array(z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  declared: incomeMoney, received: incomeMoney, costs: incomeMoney,
+}).strict()).min(3).max(6).refine((rows) =>
+  new Set(rows.map((row) => row.month)).size === rows.length && rows.every((row) => row.received <= row.declared),
+);
 const decisionInput = versionInput.extend({
   decision: z.enum(['REQUEST_INFO', 'VERIFY', 'REJECT']),
   note: z.string().trim().max(500).optional(),
+  incomeMonths: incomeMonths.optional(),
 }).strict();
 const caseInclude = {
   documents: { orderBy: { addedVersion: 'asc' as const } },
@@ -63,13 +75,13 @@ function serializeSummary(record: Pick<StoredCase, 'id' | 'name' | 'segment' | '
   };
 }
 
-function serialize(record: StoredCase): SampleCase {
+function serialize(record: StoredCase, repayments?: RepaymentEvidence): SampleCase {
   const applicant = profileFor(record.applicantId);
   return {
     ...serializeSummary(record),
     applicantId: record.applicantId as SampleCase['applicantId'],
     requiredDocuments: record.assessmentPolicy === profilePolicy ? [...applicant?.documents ?? []] : [],
-    assessment: record.status === 'VERIFIED' ? evaluatedProfile(record.applicantId, 3, record.assessmentPolicy)?.assessment ?? null : null,
+    assessment: record.status === 'VERIFIED' ? evaluatedProfile(record.applicantId, 3, record.assessmentPolicy, repayments, record.incomeEvidence)?.assessment ?? null : null,
     supplementRequiredSince: record.supplementRequiredSince,
     documents: record.documents.map(({ id, templateId, title, source, period, status, addedVersion }) => ({
       id, templateId: templateId as SampleCase['documents'][number]['templateId'],
@@ -86,6 +98,11 @@ export function sampleOnboardingRouter(
   db: PrismaClient, now?: () => Date, legacyReviewerToken?: string, escrow?: TestnetLoanEscrow,
 ): Router {
   const router = Router();
+  async function currentRepayments(record: StoredCase) {
+    if (!record.accountId || record.status !== 'VERIFIED') return undefined;
+    await escrow?.reconcileFor(record.id);
+    return getRepaymentEvidence(db, record.id, now?.() ?? new Date());
+  }
   const reviewerHash = legacyReviewerToken ? digest(legacyReviewerToken) : null;
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -222,7 +239,8 @@ export function sampleOnboardingRouter(
   }));
 
   router.get('/case', endpoint(async (req, res) => {
-    res.json(serialize(await getOwned(req)));
+    const record = await getOwned(req);
+    res.json(serialize(record, await currentRepayments(record)));
   }));
 
   router.post('/case/documents', endpoint(async (req, res) => {
@@ -292,6 +310,59 @@ export function sampleOnboardingRouter(
     res.json(records.map((record) => ({ ...serializeSummary(record), submittedBy: record.account?.username })));
   }));
 
+  router.get('/review/defaults', endpoint(async (req, res) => {
+    if (reviewerHash) await requireReviewer(req);
+    else await requireAccount(db, req, 'REVIEWER', 'RISK_MANAGER');
+    res.json(reviewerHash ? [] : await listDefaultReviews(db, now ?? (() => new Date()), escrow));
+  }));
+
+  const defaultDecision = z.discriminatedUnion('action', [
+    versionInput.extend({ action: z.literal('REVIEW'), note: z.string().trim().min(1).max(500) }).strict(),
+    versionInput.extend({
+      action: z.literal('CONFIRM'), note: z.string().trim().min(1).max(500), reviewedAt: z.string().datetime(),
+    }).strict(),
+  ]);
+  router.post('/review/defaults/:id/decisions', endpoint(async (req, res) => {
+    if (reviewerHash) return fail(403, 'Cần tài khoản nhân viên được cấp quyền để xử lý khoản vay Testnet.');
+    const input = defaultDecision.parse(req.body);
+    const account = await requireAccount(db, req, input.action === 'REVIEW' ? 'REVIEWER' : 'RISK_MANAGER');
+    const requestId = z.string().uuid().parse(req.params['id']);
+    res.json(await decideDefault(db, now ?? (() => new Date()), escrow, requestId, account.id, input));
+  }));
+
+  const reserveClock = now ?? (() => new Date());
+  router.get('/review/reserve', endpoint(async (req, res) => {
+    await requireAccount(db, req, 'RISK_MANAGER');
+    res.json(await reserveOverview(db, reserveClock()));
+  }));
+  router.post('/review/reserve/claims/:id/approve', endpoint(async (req, res) => {
+    const account = await requireAccount(db, req, 'RISK_MANAGER');
+    await approveReserveClaim(db, reserveClock, escrow, z.string().uuid().parse(req.params['id']), account.id);
+    res.json(await reserveOverview(db, reserveClock()));
+  }));
+  router.post('/review/reserve/batches/:month/pay', endpoint(async (req, res) => {
+    const account = await requireAccount(db, req, 'RISK_MANAGER');
+    const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(req.params['month']);
+    await payReserveBatch(db, reserveClock, escrow, month, account.id);
+    res.json(await reserveOverview(db, reserveClock()));
+  }));
+
+  const restructureRoles = ['BORROWER', 'LENDER', 'RISK_MANAGER'] as const;
+  router.get('/restructures', endpoint(async (req, res) => {
+    const { id, role } = await requireAccount(db, req, ...restructureRoles);
+    res.json(await listRestructures(db, { id, role: role as typeof restructureRoles[number] }, reserveClock()));
+  }));
+  router.post('/restructures/:id/propose', endpoint(async (req, res) => {
+    const { id } = await requireAccount(db, req, 'BORROWER');
+    res.json(await proposeRestructure(db, { id, role: 'BORROWER' }, z.string().uuid().parse(req.params['id']),
+      restructureInput.parse(req.body), reserveClock()));
+  }));
+  router.post('/restructures/:id/confirm', endpoint(async (req, res) => {
+    const { id, role } = await requireAccount(db, req, ...restructureRoles);
+    res.json(await confirmRestructure(db, { id, role: role as typeof restructureRoles[number] },
+      z.string().uuid().parse(req.params['id']), reserveClock()));
+  }));
+
   async function getReviewCase(req: Request): Promise<StoredCase> {
     await requireReviewer(req);
     const id = z.string().uuid().parse(req.params['id']);
@@ -303,15 +374,19 @@ export function sampleOnboardingRouter(
   }
 
   router.get('/review/cases/:id', endpoint(async (req, res) => {
-    res.json(serialize(await getReviewCase(req)));
+    const record = await getReviewCase(req);
+    res.json(serialize(record, await currentRepayments(record)));
   }));
 
   router.post('/review/cases/:id/decisions', endpoint(async (req, res) => {
     const record = await getReviewCase(req);
-    const { expectedVersion, decision, note } = decisionInput.parse(req.body);
+    const { expectedVersion, decision, note, incomeMonths: reviewedIncome } = decisionInput.parse(req.body);
     assertVersion(record, expectedVersion);
     if (record.status !== 'SUBMITTED') fail(409, 'Hồ sơ chưa sẵn sàng để duyệt.');
     if (decision !== 'VERIFY' && !note) fail(400, 'Hãy nhập lý do để người nộp biết cần xử lý gì.');
+    if (reviewedIncome && (decision !== 'VERIFY' || record.assessmentPolicy !== profilePolicy)) {
+      return fail(400, 'Chỉ nhập số liệu nguồn thu khi xác minh hồ sơ mẫu hiện tại.');
+    }
     if (decision === 'VERIFY' && record.assessmentPolicy === profilePolicy) {
       const present = record.documents.filter((doc) => doc.status === 'PENDING' || doc.status === 'VERIFIED');
       const missing = missingProfileDocuments(record.applicantId, present.map((doc) => doc.templateId as SampleCase['requiredDocuments'][number]));
@@ -320,12 +395,25 @@ export function sampleOnboardingRouter(
         return fail(409, 'Hãy yêu cầu bổ sung các chứng từ còn thiếu. ' + titles.join(', '));
       }
     }
+    let incomeEvidence = record.incomeEvidence;
+    if (reviewedIncome) {
+      const assessedOn = new Date((now?.() ?? new Date()).getTime() + 7 * 60 * 60 * 1_000).toISOString().slice(0, 10);
+      const isBusiness = record.applicantId === 'small-business' || record.applicantId === 'new-enterprise';
+      const report = incomeEvidenceReport(reviewedIncome, assessedOn, isBusiness);
+      if (!report || report.rows.length !== reviewedIncome.length) {
+        return fail(409, 'Cần đủ 3–6 tháng liên tiếp gần nhất đã kết thúc.');
+      }
+      if (report.ratioBps === null || report.ratioBps < 8_000) {
+        return fail(409, 'Nguồn thu xác minh chưa đủ 80%. Hãy yêu cầu bổ sung hồ sơ.');
+      }
+      incomeEvidence = JSON.stringify({ assessedOn, rows: reviewedIncome });
+    }
     const nextStatus: Record<SampleDecision, SampleCaseStatus> = {
       REQUEST_INFO: 'NEEDS_INFO', VERIFY: 'VERIFIED', REJECT: 'REJECTED',
     };
     const status = nextStatus[decision];
     const updated = await changeCase(record, expectedVersion, {
-      status, supplementRequiredSince: decision === 'REQUEST_INFO' ? expectedVersion + 1 : null,
+      status, incomeEvidence, supplementRequiredSince: decision === 'REQUEST_INFO' ? expectedVersion + 1 : null,
     }, { actor: 'REVIEWER', action: decision, note: note || undefined }, async (tx) => {
       if (decision !== 'REQUEST_INFO') {
         await tx.sampleIntakeDocument.updateMany({

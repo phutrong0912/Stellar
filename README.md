@@ -21,12 +21,14 @@ Nếu thư mục tạm của Windows không truy cập được, setup tự dùn
 ### Các bước chạy (gõ trong PowerShell hoặc Terminal của VS Code)
 
 ```powershell
-# 1. Cài dependencies, tự tạo file .env và khởi tạo database SQLite cục bộ
+git clone --branch feat/sample-onboarding-review https://github.com/phutrong0912/Stellar.git
+cd Stellar
+npm ci
 npm run setup
-
-# 2. Chạy đồng thời Web (cổng 3000) và API (cổng 3001)
 npm run dev
 ```
+
+Với máy đã có repo, cập nhật nhánh `feat/sample-onboarding-review`, tắt tiến trình Web/API rồi chạy lại `npm ci` và `npm run setup`. Setup cập nhật Prisma Client và schema SQLite. Trên Windows, đóng phiên chạy dùng cùng Prisma Client trước khi tạo lại client để tránh khóa DLL.
 
 Mở trình duyệt vào:
 - **Giao diện Web:** `http://localhost:3000`
@@ -40,9 +42,16 @@ Mở mục **Hạn mức và lịch trả góp**. Ca mặc định lấy số li
 
 Hạn mức và số tiền vay trên màn hình được làm tròn xuống hàng nghìn tVND. Gốc và lãi từng kỳ vẫn tính đến 1 tVND. Chọn **Điểm tín nhiệm** để xem bảng điểm và các ca quá hạn, trả bù, chưa từng vay hoặc còn thiếu tỷ lệ xác minh nguồn thu. Hạng nhập trong mô phỏng hạn mức tách khỏi hồ sơ vay và giao dịch Stellar.
 
-### Chạy thử với ba vai
+### Tài khoản thử nghiệm
 
-Sau `npm run setup`, chạy `npm run auth:create-reviewer -- demo-reviewer` để cấp tài khoản người duyệt. Lệnh in mật khẩu sinh ngẫu nhiên. Khởi động Web và API bằng `npm run dev`.
+Sau `npm run setup`, cấp hai tài khoản nhân viên từ một terminal khác. Các lệnh in mật khẩu sinh ngẫu nhiên.
+
+```powershell
+npm run auth:create-reviewer -- demo-reviewer
+npm run auth:create-reviewer -- demo-risk-manager RISK_MANAGER
+```
+
+Người vay và người cho vay tự đăng ký trên giao diện. Tài khoản trình diễn từ xa, dữ liệu SQLite và khóa ví thử của máy demo được cấp riêng cho đội.
 
 1. **Người vay** đăng ký và kết nối Freighter (Varial) trên Stellar Testnet. Ký thông điệp để xác minh địa chỉ ví. Chọn một trong ba nhóm gồm người hưởng lương, hộ/cá nhân kinh doanh hoặc doanh nghiệp siêu nhỏ/mới thành lập. Chọn nhóm doanh nghiệp để thử ca **Xưởng in Mộc**. Đồng ý xử lý dữ liệu mẫu, thêm chứng từ rồi gửi duyệt.
 2. **Người duyệt** dùng tài khoản đã cấp ở một cửa sổ riêng. Vào hàng chờ, yêu cầu bổ sung kèm lý do hoặc xác minh hồ sơ.
@@ -51,6 +60,8 @@ Sau `npm run setup`, chạy `npm run auth:create-reviewer -- demo-reviewer` đ�
 5. **Người vay** tải lại yêu cầu và chọn **Hủy và yêu cầu hoàn vốn**. **Người cho vay** tải lại danh sách rồi chọn **Nhận hoàn vốn mẫu**.
 
 Trong chế độ mô phỏng, mỗi người cho vay bắt đầu với 10 triệu tVND. Yêu cầu chờ vốn tối đa 72 giờ, giữ chỗ tối đa 30 phút trong thời hạn cấp vốn và chuyển sang chờ hoàn nếu quá 24 giờ sau khi khóa. Tiền mẫu và chứng từ mẫu lưu trong SQLite. Ca Xưởng in Mộc có dữ liệu thực thu, chi phí và công nợ giả lập. Các mức điểm định tính và lãi suất là tham số minh họa cho demo.
+
+Ca ngày 91 và quỹ dự phòng trong bản trình diễn dùng đồng hồ và ledger mô phỏng. Trả trước một phần và cơ cấu nợ lưu phiên bản lịch trong SQLite để đối chiếu. Trên Stellar Testnet, luồng Escrow hiện hỗ trợ khóa vốn, giải ngân, trả nguyên từng kỳ, tất toán và hoàn vốn.
 
 ### Cấp vốn và giải ngân trên Stellar Testnet
 

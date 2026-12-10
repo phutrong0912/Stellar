@@ -66,6 +66,15 @@ export interface SampleAssessment {
   components: { label: string; points: number; maximum: number }[];
   operatingMonths: number;
   note: string;
-  months: { month: string; received: number; costs: number }[];
+  months: (SampleIncomeMonth & { ratioBps: number | null })[];
+  incomeVerificationBps: number;
   existingMonthlyDebt: number;
+  repaymentHistory?: { onTime: number; due: number; overdueDays: number };
+}
+
+export interface SampleIncomeMonth {
+  month: string;
+  declared: number;
+  received: number;
+  costs: number;
 }

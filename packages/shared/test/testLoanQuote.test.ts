@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { quoteTestLoan, type TestLoanInput } from '../src/testLoanQuote.js';
 import { assessTestCredit, type CreditEvidence } from '../src/testCreditAssessment.js';
 import { summarizeVerifiedFinances } from '../src/verifiedFinances.js';
+import { prepaymentPrincipal, simulatePrepayment, type PrepaymentSchedule } from '../src/samplePrepayment.js';
 
 const history = (income: bigint[], expenses: bigint | bigint[]) => income.map((netIncome, index) => ({
   month: `2026-${String(12 - income.length + index).padStart(2, '0')}`,
@@ -21,6 +22,51 @@ const salaryCredit: CreditEvidence = {
   loanPayments: { status: 'KNOWN', onTime: 10, due: 10 }, operatingMonths: 18,
   identityAndProfessionVerified: true, documents: 'COMPLETE', consistency: 'MATCH',
 };
+
+test('matches the Fintech partial prepayment example and preserves dates and original schedule', () => {
+  const quote = quoteTestLoan(salary);
+  const original: PrepaymentSchedule = {
+    annualRateBps: 1200, asOf: '2027-01-07', accruedThrough: '2027-01-07', carriedInterest: 0,
+    installments: quote.schedule!.rows.map((row, index) => ({
+      number: index + 1, dueDate: row.dueDate, principal: Number(row.principal), interest: Number(row.interest),
+      paidPrincipal: index === 0 ? Number(row.principal) : 0, paidInterest: index === 0 ? Number(row.interest) : 0,
+    })),
+  };
+  const before = structuredClone(original);
+  const result = simulatePrepayment(original, '2027-01-22', 500_000);
+  assert.equal(result.payment.allocation.accruedInterest, 9_912);
+  assert.equal(result.payment.allocation.prepaidPrincipal, 490_088);
+  assert.equal(prepaymentPrincipal(result.schedule.installments), 1_519_846);
+  assert.equal(result.schedule.annualRateBps, 1200);
+  assert.deepEqual(result.schedule.installments.map((row) => row.dueDate), original.installments.map((row) => row.dueDate));
+  assert.deepEqual(result.schedule.installments[0], original.installments[0]);
+  assert.deepEqual(original, before);
+
+  const tiny = simulatePrepayment(original, '2027-01-22', 1_000);
+  const sameDay = simulatePrepayment(tiny.schedule, '2027-01-22', 9_000);
+  assert.equal(sameDay.payment.allocation.accruedInterest, 8_912);
+  assert.equal(sameDay.payment.allocation.prepaidPrincipal, 88);
+  assert.throws(() => simulatePrepayment(sameDay.schedule, '2027-01-21', 100), /Ngày trả thêm/);
+});
+
+test('pays overdue interest and principal before current obligations and early principal', () => {
+  const original: PrepaymentSchedule = {
+    annualRateBps: 1200, asOf: '2026-12-07', accruedThrough: '2026-12-07', carriedInterest: 0,
+    installments: [1, 2, 3].map((number) => ({
+      number, dueDate: `2027-0${number}-07`, principal: 100_000, interest: number * 1_000, paidPrincipal: 0, paidInterest: 0,
+    })),
+  };
+  const partial = simulatePrepayment(original, '2027-02-07', 100_500);
+  assert.deepEqual(partial.payment.allocation, {
+    overdueInterest: 1000, overduePrincipal: 99500, dueInterest: 0, accruedInterest: 0, duePrincipal: 0, prepaidPrincipal: 0,
+  });
+  const rest = simulatePrepayment(partial.schedule, '2027-02-07', 109_500);
+  assert.deepEqual(rest.payment.allocation, {
+    overdueInterest: 0, overduePrincipal: 500, dueInterest: 2000, accruedInterest: 0, duePrincipal: 100000, prepaidPrincipal: 7000,
+  });
+  assert.equal(prepaymentPrincipal(rest.schedule.installments), 93000);
+  assert.throws(() => simulatePrepayment(original, '2027-02-07', 1_000_000), /vượt tổng/);
+});
 
 test('matches the Fintech salary example and rounds down only the limit and requested principal', () => {
   const result = quoteTestLoan(salary);

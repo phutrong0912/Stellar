@@ -212,6 +212,9 @@ function Reviewer({ apiBase }: { apiBase: string }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [enterIncome, setEnterIncome] = useState(false);
+  const emptyMonth = { month: '', declared: '', received: '', costs: '' };
+  const [incomeMonths, setIncomeMonths] = useState([emptyMonth, emptyMonth, emptyMonth]);
 
   async function refresh() {
     setQueue(await request<SampleCaseSummary[]>(apiBase, '/review/cases'));
@@ -241,6 +244,8 @@ function Reviewer({ apiBase }: { apiBase: string }) {
     setRecord(await request<SampleCase>(apiBase, `/review/cases/${id}`));
     setNote('');
     setDecision('REQUEST_INFO');
+    setEnterIncome(false);
+    setIncomeMonths([emptyMonth, emptyMonth, emptyMonth]);
   }
 
   return (
@@ -264,7 +269,14 @@ function Reviewer({ apiBase }: { apiBase: string }) {
             void act(async () => {
               const updated = await request<SampleCase>(
                 apiBase, `/review/cases/${record.id}/decisions`,
-                { decision, note, expectedVersion: record.version },
+                {
+                  decision, note, expectedVersion: record.version,
+                  ...(decision === 'VERIFY' && enterIncome ? {
+                    incomeMonths: incomeMonths.map(({ month, declared, received, costs }) => ({
+                      month, declared: Number(declared), received: Number(received), costs: Number(costs),
+                    })),
+                  } : {}),
+                },
               );
               setRecord(updated);
               setNote('');
@@ -278,6 +290,40 @@ function Reviewer({ apiBase }: { apiBase: string }) {
                 <option value="REJECT">Đánh dấu hồ sơ không hợp lệ</option>
               </select>
             </label>
+            {decision === 'VERIFY' && record.requiredDocuments.length > 0 && (
+              <fieldset>
+                <legend>Nguồn thu theo tháng</legend>
+                <label className="sample-loan-confirm">
+                  <input type="checkbox" checked={enterIncome} onChange={(event) => setEnterIncome(event.target.checked)} />
+                  Nhập số liệu đã đối chiếu từ chứng từ
+                </label>
+                {enterIncome ? (
+                  <>
+                    <p>Nhập từ 3 đến 6 tháng gần nhất đã kết thúc. Đơn vị tVND.</p>
+                    {incomeMonths.map((row, index) => (
+                      <fieldset key={index}>
+                        <legend>Tháng {index + 1}</legend>
+                        {([
+                          ['month', 'Tháng'],
+                          ['declared', 'Thu nhập khai báo'],
+                          ['received', 'Thu nhập đã xác minh'],
+                          ['costs', 'Chi phí đã đối chiếu'],
+                        ] as const).map(([key, label]) => (
+                          <label key={key}>{label}
+                            <input type={key === 'month' ? 'month' : 'number'} min={key === 'month' ? undefined : 0} required
+                              value={row[key]} onChange={(event) => setIncomeMonths((current) => current.map(
+                                (entry, position) => index === position ? { ...entry, [key]: event.target.value } : entry
+                              ))} />
+                          </label>
+                        ))}
+                      </fieldset>
+                    ))}
+                    {incomeMonths.length < 6 && <button type="button" className="secondary" onClick={() => setIncomeMonths((rows) => [...rows, emptyMonth])}>Thêm tháng</button>}
+                    {incomeMonths.length > 3 && <button type="button" className="secondary" onClick={() => setIncomeMonths((rows) => rows.slice(0, -1))}>Bỏ tháng cuối</button>}
+                  </>
+                ) : <p>Đang dùng số liệu của hồ sơ mẫu.</p>}
+              </fieldset>
+            )}
             <label>{decision === 'VERIFY' ? 'Ghi chú (nếu có)' : 'Lý do hoặc chứng từ cần bổ sung'}
               <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={3}
                 required={decision !== 'VERIFY'} />

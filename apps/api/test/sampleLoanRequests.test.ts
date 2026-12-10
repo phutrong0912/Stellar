@@ -18,7 +18,7 @@ test('enforces request, reservation, full funding and refund rules by identity',
   await writeFile(file, '');
   const db = new PrismaClient({ datasourceUrl: 'file:' + file.replaceAll('\\', '/') });
   t.after(async () => { await db.$disconnect(); await rm(dir, { recursive: true, force: true }); });
-  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql', '004_accounts.sql', '005_wallet_and_demo_profiles.sql', '006_testnet_escrow.sql', '007_testnet_installments.sql']) {
+  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql', '004_accounts.sql', '005_wallet_and_demo_profiles.sql', '006_testnet_escrow.sql', '007_testnet_installments.sql', '008_default_decisions.sql', '010_monthly_income_and_limits.sql', '011_funded_limit_recheck.sql', '012_reservation_attempts.sql']) {
     const sql = await readFile(new URL('../../../database/migrations/' + name, import.meta.url), 'utf8');
     for (const statement of sql.split(';').map((item) => item.trim()).filter(Boolean)) {
       await db.$executeRawUnsafe(statement);
@@ -91,6 +91,7 @@ test('enforces request, reservation, full funding and refund rules by identity',
   ));
   assert.deepEqual(attempts.map((item) => item.status).sort(), [200, 409]);
   const winner = attempts[0]!.status === 200 ? lenderOne : lenderTwo;
+  const otherLender = winner === lenderOne ? lenderTwo : lenderOne;
   const reserved = attempts.find((result) => result.status === 200)!;
   assert.equal(reserved.body.reservationDeadline, new Date(start + 30 * minute).toISOString());
   assert.equal(reserved.body.isReservedByMe, true);
@@ -100,12 +101,15 @@ test('enforces request, reservation, full funding and refund rules by identity',
   now = start + 30 * minute;
   assert.equal((await call('', borrower)).body.mine[0].status, 'OPEN_FOR_FUNDING');
   assert.equal((await call(path + '/reserve', winner, { expectedVersion: 2 })).status, 409);
+  const reopened = (await call('', winner)).body.marketplace[0];
+  assert.equal(reopened.reservationUsed, true);
+  assert.equal((await call(path + '/reserve', winner, { expectedVersion: reopened.version })).status, 409);
   now = end - 10 * minute;
-  const open = (await call('', lenderTwo)).body.marketplace[0];
-  const finalHold = await call(path + '/reserve', lenderTwo, { expectedVersion: open.version });
+  const open = (await call('', otherLender)).body.marketplace[0];
+  const finalHold = await call(path + '/reserve', otherLender, { expectedVersion: open.version });
   assert.equal(finalHold.body.status, 'RESERVED');
   assert.equal(finalHold.body.reservationDeadline, new Date(end).toISOString());
-  assert.equal((await call(path + '/cancel', lenderTwo, { expectedVersion: finalHold.body.version })).status, 404);
+  assert.equal((await call(path + '/cancel', otherLender, { expectedVersion: finalHold.body.version })).status, 404);
   now = end;
   assert.equal((await call('', borrower)).body.mine[0].status, 'EXPIRED');
   const newPost = await call(duplicatePath + '/publish', sameIdentity, { expectedVersion: 1, confirmTerms: true });
@@ -120,7 +124,15 @@ test('enforces request, reservation, full funding and refund rules by identity',
   const fundedPost = await call(fundedPath + '/publish', borrower, { expectedVersion: 1, confirmTerms: true });
   const lastFundingTime = Date.parse(fundedPost.body.fundingDeadline);
   now = lastFundingTime - 10 * minute;
-  const hold = await call(fundedPath + '/reserve', lenderOne, { expectedVersion: 2 });
+  const releasedHold = await call(fundedPath + '/reserve', lenderTwo, { expectedVersion: 2 });
+  assert.equal((await call(fundedPath + '/reserve/release', lenderOne, { expectedVersion: releasedHold.body.version })).status, 409);
+  const release = await call(fundedPath + '/reserve/release', lenderTwo, { expectedVersion: releasedHold.body.version });
+  assert.equal(release.body.status, 'OPEN_FOR_FUNDING');
+  assert.equal(release.body.reservationDeadline, null);
+  assert.equal(release.body.fundingDeadline, fundedPost.body.fundingDeadline);
+  assert.equal((await call(fundedPath + '/reserve', lenderTwo, { expectedVersion: release.body.version })).status, 409);
+  const hold = await call(fundedPath + '/reserve', lenderOne, { expectedVersion: release.body.version });
+  assert.equal((await call(fundedPath + '/reserve/release', lenderTwo, { expectedVersion: hold.body.version })).status, 409);
   assert.equal(hold.body.reservationDeadline, new Date(lastFundingTime).toISOString());
   const fundingInput = { expectedVersion: hold.body.version, principal: terms.principal, confirmTerms: true };
 
@@ -134,6 +146,7 @@ test('enforces request, reservation, full funding and refund rules by identity',
   assert.deepEqual(fundingResponses.map(({ status }) => status), [200, 200]);
   const funded = fundingResponses[0]!;
   assert.equal(funded.body.status, 'FUNDED');
+  assert.equal((await call(fundedPath + '/reserve/release', lenderOne, { expectedVersion: funded.body.version })).status, 409);
   assert.equal(funded.body.funding.fundedAt, new Date(fundedAt).toISOString());
   const confirmationEnd = fundedAt + 24 * 60 * minute;
   assert.equal(funded.body.funding.confirmationDeadline, new Date(confirmationEnd).toISOString());

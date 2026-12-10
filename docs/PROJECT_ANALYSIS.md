@@ -69,6 +69,52 @@ Thiết lập một SAC từ tài sản giả lập TVND. Ứng dụng kiểm tr
 
 Lịch trả góp trên Testnet lấy số gốc và lãi từ công thức dư nợ giảm dần đã dùng cho hồ sơ mẫu. Hợp đồng phiên bản 2 cam kết danh sách kỳ ngay khi cấp vốn. Demo cho phép trả sớm theo thứ tự và thu đúng số đã cam kết của kỳ. Điều chỉnh lãi khi trả trước, trả một phần và phí quá hạn cần chính sách riêng. Khoản trên hợp đồng phiên bản 1 tiếp tục giữ trạng thái đã ghi trên hợp đồng đó.
 
+### Đánh giá lại khi đang trả nợ và sau tất toán
+
+Mục 3.3.1 của báo cáo và các mục 1, 2, 7 của phần trả lời Fintech quy định tính lại điểm khi có lịch sử hoàn trả đã xác minh. Với các khoản Testnet có lịch đầy đủ, hệ thống đối chiếu ngày thanh toán ledger với ngày đến hạn theo giờ Việt Nam, rồi tính điểm lịch sử trả nợ bằng số kỳ đúng hạn chia tổng số kỳ nhân 10, làm tròn xuống. Một kỳ trả bù vẫn là kỳ trả trễ. Với người chưa từng vay, mục trả nợ dùng 5/10 và mục khắc phục quá hạn dùng 2/5. Khi đã hoàn thành các khoản được ghi nhận, mục khắc phục dùng 5/5. Chứng từ thanh toán định kỳ giữ ở tiêu chí riêng.
+
+Bản thử xét các khoản đã giải ngân hoặc đã tất toán có lịch đầy đủ. Kỳ chưa trả bắt đầu vào mẫu số từ 00:00 ngày sau ngày đến hạn theo giờ Việt Nam. Khi có kỳ đang quá hạn, điểm tình trạng nợ về 0 và điểm khắc phục là 2/5 từ ngày 1 đến ngày 30, rồi 0/5 từ ngày 31. Nếu có nhiều kỳ quá hạn, dùng số ngày của kỳ trễ lâu nhất. Khi ledger xác nhận đã trả hết các kỳ quá hạn, hệ thống tính lại điểm tình trạng nợ và khắc phục, đồng thời giữ kết quả trả trễ trong lịch sử. Các đường tạo và đăng khoản mới từ chối hồ sơ còn kỳ quá hạn.
+
+Dữ liệu ngoài nền tảng vẫn dùng lịch sử mẫu tách biệt với Testnet. Cần Fintech chốt thời gian nhìn lại, cách xác định khoản trùng với nguồn bên ngoài và cách đếm kỳ trong một giao dịch tất toán trước hạn. Quy tắc trên áp dụng cho lịch trả từng kỳ hiện có. Trả một phần và cơ cấu lịch nợ thuộc luồng riêng.
+
+Sau khi tính lại S3, API dùng hạng mới cùng chứng từ dòng tiền, nghĩa vụ nợ đang có và kỳ hạn để tính lại báo giá. Khoản đã tất toán không làm giảm số nợ còn lại đã được khai báo ở nguồn khác. Ví dụ Xưởng in Mộc vẫn thuộc hạng A sau khi trả, nên mức 7.940.000 tVND ở kỳ hạn ba tháng giữ nguyên khi dòng tiền và nghĩa vụ nợ không đổi.
+
+### Hàng chờ xem xét nợ xấu
+
+Theo mục 7 trong phần trả lời của Fintech, từ ngày quá hạn thứ 91 theo giờ Việt Nam, khoản chưa trả thuộc trạng thái rủi ro `DEFAULT_REVIEW`. Hàng chờ hiển thị dư gốc, lãi theo lịch và lịch sử từng kỳ. Nhân viên thẩm định ghi kết quả, sau đó quản lý rủi ro xác nhận `DEFAULTED`. Mỗi bước yêu cầu đối soát Testnet thành công, khoản còn từ 91 ngày quá hạn và phiên bản khoản vay khớp với dữ liệu đã xem. Nếu khoản được trả bù trước khi xác nhận, hệ thống xét lại các kỳ còn thiếu và yêu cầu thẩm định lại khi phiên bản đã thay đổi. Giao dịch trả nợ đang chờ cũng chặn lưu quyết định.
+
+Quyết định lưu ngoài chuỗi, gồm người thẩm định, người xác nhận, thời điểm, lý do, dư gốc và số ngày quá hạn tại thời điểm xác nhận. Khoản vay tiếp tục dùng trạng thái thanh toán riêng để nhận trả bù.
+
+Chạy `npm run db:push` để áp dụng mô hình SQLite mới cho bản demo hiện có, hoặc áp dụng `008_default_decisions.sql` và `009_reserve_fund.sql` theo thứ tự cho cơ sở dữ liệu dùng bộ SQL migration. Cấp tài khoản quản lý rủi ro qua `npm run auth:create-reviewer -- <tên đăng nhập> RISK_MANAGER`. Lệnh cấp tài khoản người duyệt cũ vẫn mặc định dùng vai trò `REVIEWER`.
+
+### Quỹ dự phòng mô phỏng
+
+Mục 8 trong phần trả lời Fintech đặt số dư ban đầu 10.000.000 tVND. Quản lý rủi ro duyệt từng khoản đã xác nhận `DEFAULTED`. Tháng duyệt dùng giờ Việt Nam, đợt chi mở từ 00:00 ngày đầu tháng kế tiếp. Hỗ trợ tối đa 30% dư gốc, loại phần lãi. Khi chi, hệ thống đối soát lại dư gốc và tính trên mức thấp hơn giữa dư gốc lúc duyệt và lúc chi để tính đến các khoản trả bù sau duyệt trong bản thử.
+
+Khi thiếu quỹ, phân bổ theo tỷ lệ, làm tròn xuống đến 1 tVND và chia phần dư theo phần thập phân lớn nhất, nếu bằng nhau thì theo mã khoản vay tăng dần. Duyệt chi giữ nguyên số dư. Thực hiện chi, ghi lịch sử và trừ số dư trong cùng giao dịch SQLite. Khoản trong đợt đã xử lý kết thúc ở `PAID_SIMULATED` với số chi thực tế, kể cả bằng 0 nếu hết quỹ hoặc khoản đã được trả. Phần thiếu không chuyển sang đợt sau và số nợ của người vay không bị trừ bởi khoản chi quỹ.
+
+### Xác minh nguồn thu và hạn mức theo kỳ hạn
+
+Theo câu 1 của PDF trả lời sáu câu hỏi, người duyệt có thể nhập số tiền khai báo, số tiền xác minh được và chi phí từ chứng từ trong 3–6 tháng liên tiếp đã kết thúc. Hệ thống tính tỷ lệ riêng từng tháng và tổng hợp dưới dạng tổng tiền xác minh chia tổng tiền khai báo. Ngưỡng 80% áp dụng cho tỷ lệ tổng hợp trong bản thử. Tỷ lệ 100% được 10 điểm, từ 90% được 8 điểm, từ 80% được 5 điểm. Dưới 80% trả về yêu cầu bổ sung và chưa xác minh hồ sơ. Các số liệu mẫu cũ được tính lại từ bộ chứng từ mô phỏng khi hồ sơ chưa có bản đối chiếu nhập tay.
+
+Theo câu 2, lần tính báo giá thành công lưu hạn mức, điểm, hạng và thời điểm tính theo cặp hồ sơ và kỳ hạn. Bảng kết quả đã lưu dùng để tham khảo. Đăng và kiểm tra khoản vay tiếp tục dùng phép tính từ hồ sơ hiện tại. SQLite bổ sung trường nguồn thu và bảng hạn mức qua `010_monthly_income_and_limits.sql` hoặc `npm run db:push`.
+
+Với khoản đã khóa vốn, hệ thống tính lại theo kỳ hạn và lãi suất đã ký khi tải yêu cầu, chuẩn bị giải ngân và gửi giao dịch đã ký qua API. Hạn mức mới thấp hơn số tiền vay làm khoản chuyển sang `REFUND_PENDING` và lưu hạn mức làm lý do. Hồ sơ thiếu dữ liệu hoặc hết hiệu lực chỉ bị dừng giải ngân, theo thời hạn xác nhận đang có. Khi đã chuyển chờ hoàn vốn, người vay có thể ký thao tác hủy hiện có để hoàn toàn bộ vốn ngay, còn người cho vay có thể tự yêu cầu hoàn khi hết thời hạn xác nhận của hợp đồng. Xác nhận hoàn vốn tiếp tục lấy từ ledger. Cập nhật chứng nhận và thu hồi quyền ký đã phát hành ngoài ứng dụng thuộc phần tích hợp hợp đồng. SQLite bổ sung trường lý do qua `011_funded_limit_recheck.sql`.
+
+Theo câu 5, bản thử chống giữ lặp bằng một lượt giữ cho mỗi tài khoản trên mỗi yêu cầu vay trong suốt đợt đăng. Với phiên mẫu cũ, định danh mẫu thay cho tài khoản. Bấm hủy giữ chỗ sẽ mở lại yêu cầu cho người khác nếu thời hạn đăng 72 giờ còn hiệu lực. Khi đã chuẩn bị giao dịch khóa vốn Testnet, hệ thống chỉ nhả sau khi ledger xác nhận giao dịch đã hết hiệu lực mà vốn chưa khóa. Migration `012_reservation_attempts.sql` lưu các lượt giữ và bổ sung các lượt đang mở còn lưu trong cơ sở dữ liệu.
+
+### Trả trước một phần
+
+Theo câu 3, lần trả thêm phân bổ lần lượt vào lãi quá hạn, gốc quá hạn, lãi đến hạn và lãi phát sinh, gốc đến hạn, sau đó giảm gốc trước hạn. Kỳ ngoài lịch áp dụng Actual/365 với dư gốc, không tính kép. Phần lãi phát sinh chưa trả được chuyển tiếp vào kỳ kế tiếp và được tính một lần. Lãi suất và các ngày đến hạn giữ nguyên. Các kỳ còn lại dùng lịch dư nợ giảm dần, kỳ đầu sau ngày trả thêm dùng lãi Actual/365 cho phần thời gian còn lại của kỳ.
+
+Hợp đồng Escrow Testnet hiện nhận từng kỳ đã cam kết. Phần trả trước chạy dưới dạng mô phỏng off-chain và tách biệt với lịch và trạng thái thanh toán Testnet. Mô phỏng lấy lịch và các kỳ đã ghi nhận tại lúc bắt đầu làm bản gốc. Khi lưu trả thêm, API lưu cả lịch gốc và từng phiên bản mới bằng `013_prepayment_simulation.sql`, kèm ngày, số tiền và phân bổ. Nhật ký dùng mã yêu cầu chống ghi lặp. Phần thực hiện trả trước bằng giao dịch Stellar đợi tích hợp hợp đồng tương thích.
+
+### Cơ cấu nợ
+
+Theo câu 6, người vay chọn dời ngày trả, kéo dài kỳ hạn hoặc điều chỉnh số tiền từng kỳ. Người vay, người đã cấp vốn và quản lý rủi ro xác nhận riêng trên cùng đề xuất. Xác nhận thứ ba lưu ngày áp dụng và phiên bản lịch mới trong cùng giao dịch SQLite. Việc trả nợ được đối soát trong lúc chờ có thể làm thay đổi nghĩa vụ còn lại, khi đó cần một đề xuất mới. Chứng từ quá hạn lịch gốc, lịch trước cơ cấu, lịch đề xuất và lịch sử quá hạn tại thời điểm áp dụng vẫn đọc lại được.
+
+Bản thử giữ nguyên tổng gốc, tổng lãi còn lại trên lịch và lãi suất đã ký khi phân bổ nghĩa vụ. PDF chưa nêu công thức tính lãi hoặc phí phát sinh riêng do dời hoặc gia hạn. Sau khi áp dụng, số ngày quá hạn mô phỏng tính trên ngày đến hạn mới. Chứng từ ledger, điểm tín nhiệm dùng cho khoản vay thật trên Testnet và số dư ví tiếp tục dựa trên hợp đồng hiện hành. Migration `014_restructure_proposals.sql` chứa đề xuất, xác nhận và lịch sử của từng phiên bản.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).

@@ -36,7 +36,9 @@ const checkedBorrower = { include: { account: { select: { walletAddress: true } 
 export const escrowInstallments = { orderBy: { number: 'asc' } } as const;
 
 export class TestnetLoanEscrow {
-  constructor(private readonly db: PrismaClient, private readonly rpc: TestnetEscrowRpc) {}
+  constructor(private readonly db: PrismaClient,
+    private readonly rpc: Pick<TestnetEscrowRpc, 'deployment' | 'inspect' | 'prepare' | 'submit' | 'confirmed'>,
+  ) {}
 
   get deployment() { return this.rpc.deployment; }
 
@@ -75,10 +77,13 @@ export class TestnetLoanEscrow {
     const { time, snapshot } = await this.rpc.inspect(this.terms(active, active.request.principal));
     if (!snapshot) {
       if (active.fundedAt) return fail(502, 'Chưa truy xuất được khoản vốn đã xác nhận trên Testnet.');
-      if (active.request.reservationDeadline && time >= active.request.reservationDeadline) {
-        await this.db.testnetEscrow.deleteMany({ where: { requestId, loanKey: active.loanKey, fundedAt: null } });
+      if (active.request.reservationDeadline && time >= active.request.reservationDeadline &&
+          (!active.pendingHash || (active.pendingUntil && time > active.pendingUntil))) {
+        await this.db.testnetEscrow.deleteMany({
+          where: { requestId, loanKey: active.loanKey, fundedAt: null, pendingHash: active.pendingHash },
+        });
       }
-      return;
+      return time;
     }
 
     const { phase, fundedAt, acceptUntil, disbursedAt, settledAt, paidAt } = snapshot;
@@ -133,6 +138,7 @@ export class TestnetLoanEscrow {
         });
       }
     });
+    return time;
   }
 
   async prepare(
@@ -140,12 +146,13 @@ export class TestnetLoanEscrow {
     actor: EscrowActor,
     input: z.infer<typeof chainPrepareInput>,
     now: Date,
-    checkEligibility: (request: {
-      borrower: { id: string; applicantId: string; status: string; updatedAt: Date; assessmentPolicy: string | null; accountId: string | null };
+    checkFunding: (request: {
+      borrower: { id: string; applicantId: string; status: string; updatedAt: Date; assessmentPolicy: string | null; incomeEvidence: string | null; accountId: string | null };
       principal: number;
       termMonths: number;
       annualRateBps: number;
-    }) => EscrowTerms['installments'],
+    }) => Promise<EscrowTerms['installments']>,
+    checkDisbursement: (requestId: string, expectedVersion: number) => Promise<void>,
   ) {
     const source = wallet(actor, input.action);
     await this.reconcile(requestId);
@@ -166,7 +173,7 @@ export class TestnetLoanEscrow {
       if (end <= now) return fail(409, 'Thời hạn giữ chỗ đã hết.');
       const borrowerAddress = row.borrower.account?.walletAddress;
       if (!borrowerAddress || borrowerAddress === source) return fail(409, 'Cần hai ví Stellar khác nhau đã xác minh.');
-      const schedule = checkEligibility(row);
+      const schedule = await checkFunding(row);
       if (!escrow) {
         const next = {
           loanKey: randomBytes(16).toString('hex'), contractId: this.deployment.contractId,
@@ -195,6 +202,7 @@ export class TestnetLoanEscrow {
       if (input.action === 'REFUND') {
         if (actor.id !== escrow.lenderCaseId || source !== escrow.lenderAddress) return fail(403, 'Chỉ ví đã cấp vốn mới có thể yêu cầu hoàn vốn từ ứng dụng.');
         if (row.status !== 'REFUND_PENDING') return fail(409, 'Khoản vay chưa đến hạn hoàn vốn.');
+        if (now < escrow.acceptUntil) return fail(409, 'Người cho vay có thể yêu cầu hoàn vốn sau thời hạn xác nhận giải ngân.');
       } else {
         if (actor.id !== row.borrowerCaseId || source !== escrow.borrowerAddress) return fail(403, 'Chỉ ví người vay đã liên kết mới có thể ký.');
         if (input.action === 'REPAY') {
@@ -202,11 +210,15 @@ export class TestnetLoanEscrow {
           if (!input.confirmTerms) return fail(400, 'Hãy xác nhận số tiền kỳ trả trước khi ký.');
           const next = escrow.installments.find((item) => !item.paidAt);
           if (!next || input.installment !== next.number) return fail(409, 'Chỉ có thể ký trả kỳ chưa thanh toán tiếp theo.');
+        } else if (input.action === 'CANCEL') {
+          if (row.status !== 'FUNDED' && !(row.status === 'REFUND_PENDING' && row.refundLimit !== null)) {
+            return fail(409, 'Khoản vay không còn ở trạng thái có thể hủy.');
+          }
         } else if (row.status !== 'FUNDED') {
           return fail(409, 'Khoản vay đã xử lý hoặc đã đến hạn hoàn vốn.');
         } else if (input.action === 'DISBURSE') {
-          checkEligibility(row);
           if (!input.confirmTerms) return fail(400, 'Hãy xác nhận nhận vốn trước khi ký.');
+          await checkDisbursement(row.id, row.version);
           end = escrow.acceptUntil;
         }
       }
@@ -216,7 +228,10 @@ export class TestnetLoanEscrow {
     const terms = this.terms(escrow, row.principal);
     const prepared = await this.rpc.prepare(input.action, source, terms, until, input.installment);
     const saved = await this.db.testnetEscrow.updateMany({
-      where: { requestId, loanKey: escrow.loanKey, request: { version: row.version } },
+      where: {
+        requestId, loanKey: escrow.loanKey, request: { version: row.version },
+        ...(input.action === 'FUND' ? { OR: [{ pendingUntil: null }, { pendingUntil: { lte: until } }] } : {}),
+      },
       data: {
         pendingAction: input.action, pendingHash: prepared.hash, pendingUntil: until,
         pendingInstallment: input.action === 'REPAY' ? input.installment : null,
@@ -226,8 +241,11 @@ export class TestnetLoanEscrow {
     return { ...prepared, address: source, expiresAt: until.toISOString() };
   }
 
-  async submit(requestId: string, actor: EscrowActor, input: z.infer<typeof chainSubmitInput>) {
+  async submit(requestId: string, actor: EscrowActor, input: z.infer<typeof chainSubmitInput>,
+    checkDisbursement: (requestId: string, expectedVersion: number) => Promise<void>,
+  ) {
     const source = wallet(actor, input.action);
+    if (input.action === 'DISBURSE') await this.reconcile(requestId);
     const pending = await this.db.testnetEscrow.findUnique({ where: { requestId }, include: { request: true } });
     if (!pending || pending.pendingAction !== input.action || !pending.pendingHash) {
       return fail(409, 'Giao dịch đã đổi hoặc đã được xác nhận. Hãy tải lại.');
@@ -237,6 +255,7 @@ export class TestnetLoanEscrow {
     } else if (actor.id !== pending.request.borrowerCaseId || source !== pending.borrowerAddress) {
       return fail(403, 'Không đúng người vay.');
     }
+    if (input.action === 'DISBURSE') await checkDisbursement(requestId, pending.request.version);
     const accepted = await this.rpc.submit(input.signedXdr, pending.pendingHash);
     await this.reconcile(requestId).catch(() => undefined);
     if (!accepted) return fail(409, 'Stellar chưa chấp nhận giao dịch. Hãy tải lại trước khi ký lại.');

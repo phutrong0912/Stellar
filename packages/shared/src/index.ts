@@ -9,3 +9,6 @@ export * from './testCreditAssessment.js';
 export * from './sampleLoanRequests.js';
 export * from './testCreditFixtures.js';
 export * from './accounts.js';
+export * from './sampleReserveFund.js';
+export * from './samplePrepayment.js';
+export * from './sampleRestructuring.js';

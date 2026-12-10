@@ -27,13 +27,24 @@ function activityPoints(active: number, count: number, maximum: number, intermed
   return active === count ? maximum : active * 3 >= count * 2 ? intermediate : 0;
 }
 
-function historyPoints(history: PaymentHistory): number | null {
+export function historyPoints(history: PaymentHistory): number | null {
   if (history.status !== 'KNOWN') return history.status === 'NONE' ? 5 : null;
   if (!Number.isSafeInteger(history.due) || !Number.isSafeInteger(history.onTime) ||
       history.due <= 0 || history.onTime < 0 || history.onTime > history.due) {
     throw new Error('Số kỳ thanh toán không hợp lệ.');
   }
   return Number(BigInt(history.onTime) * 10n / BigInt(history.due));
+}
+
+export function overdueRecoveryPoints(overdueDays: number, history: PaymentHistory): number | null {
+  if (overdueDays > 0) return overdueDays <= 30 ? 2 : 0;
+  if (history.status === 'MISSING') return null;
+  return history.status === 'NONE' ? 2 : 5;
+}
+
+export function incomeVerificationPoints(ratioBps: number | null): number | null {
+  if (ratioBps === null || ratioBps < 8_000) return null;
+  return ratioBps === 10_000 ? 10 : ratioBps >= 9_000 ? 8 : 5;
 }
 
 export function assessTestCredit(input: CreditEvidence) {
@@ -68,8 +79,7 @@ export function assessTestCredit(input: CreditEvidence) {
   const loan = historyPoints(input.loanPayments);
   const count = data.months.length;
   const components = {
-    incomeVerification: verifiedIncomeBps === null || verifiedIncomeBps < 8_000 ? null
-      : verifiedIncomeBps === 10_000 ? 10 : verifiedIncomeBps >= 9_000 ? 8 : 5,
+    incomeVerification: incomeVerificationPoints(verifiedIncomeBps),
     positiveIncome: activityPoints(data.months.filter((month) => month.netIncome > 0n).length, count, 10, 5),
     incomeStability: stability,
     debtRatio: dti,
@@ -77,8 +87,7 @@ export function assessTestCredit(input: CreditEvidence) {
     cashFlow,
     recurringPayments: recurring,
     loanPayments: loan,
-    overdueRecovery: overdueDays > 0 ? overdueDays <= 30 ? 2 : 0 : input.loanPayments.status === 'NONE' ? 2
-      : loan === null ? null : 5,
+    overdueRecovery: overdueRecoveryPoints(overdueDays, input.loanPayments),
     tenure: operatingMonths === null ? 0 : operatingMonths > 24 ? 5 : operatingMonths >= 12 ? 4 : operatingMonths >= 6 ? 3 : 2,
     continuity: activityPoints(data.months.filter((month) => month.incomeActivity).length, count, 5, 3),
     identityAndProfession: input.identityAndProfessionVerified ? 3 : 0,

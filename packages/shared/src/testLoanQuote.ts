@@ -17,6 +17,7 @@ export interface TestLoanInput extends FinancialEvidence {
   grade: TestLoanGrade;
   principal: bigint;
   disbursedOn: string;
+  agreedAnnualRateBps?: number;
 }
 
 function roundMoney(numerator: bigint, denominator: bigint): bigint {
@@ -38,10 +39,25 @@ function monthlyAmounts(principal: bigint, rate: bigint, months: number, payment
   let outstanding = principal;
   return Array.from({ length: months }, (_, index) => {
     const interest = roundMoney(outstanding * rate, MONTHLY_RATE_DENOMINATOR);
-    const principalPaid = index === months - 1 ? outstanding : payment - interest;
+    const plannedPrincipal = payment > interest ? payment - interest : 0n;
+    const principalPaid = index === months - 1 || plannedPrincipal > outstanding ? outstanding : plannedPrincipal;
     outstanding -= principalPaid;
     return { principal: principalPaid, interest, total: principalPaid + interest, outstanding };
   });
+}
+
+function monthlyFactors(annualRateBps: number, months: number) {
+  const rate = BigInt(annualRateBps);
+  const growth = (MONTHLY_RATE_DENOMINATOR + rate) ** BigInt(months);
+  return {
+    rate, paymentFactor: rate * growth,
+    factorDenominator: MONTHLY_RATE_DENOMINATOR * (growth - MONTHLY_RATE_DENOMINATOR ** BigInt(months)),
+  };
+}
+
+export function amortizeRemaining(principal: bigint, annualRateBps: number, months: number) {
+  const { rate, paymentFactor, factorDenominator } = monthlyFactors(annualRateBps, months);
+  return monthlyAmounts(principal, rate, months, paymentFactor, factorDenominator);
 }
 
 export function quoteTestLoan(input: TestLoanInput) {
@@ -67,10 +83,11 @@ export function quoteTestLoan(input: TestLoanInput) {
   }
   const date = parseCalendarDate(input.disbursedOn);
 
-  const rate = BigInt(terms.annualRateBps);
-  const growth = (MONTHLY_RATE_DENOMINATOR + rate) ** BigInt(months);
-  const paymentFactor = rate * growth;
-  const factorDenominator = MONTHLY_RATE_DENOMINATOR * (growth - MONTHLY_RATE_DENOMINATOR ** BigInt(months));
+  const annualRateBps = input.agreedAnnualRateBps ?? terms.annualRateBps;
+  if (!Number.isSafeInteger(annualRateBps) || annualRateBps <= 0) {
+    throw new Error('Lãi suất đã thỏa thuận phải là số nguyên dương.');
+  }
+  const { rate, paymentFactor, factorDenominator } = monthlyFactors(annualRateBps, months);
   const fromPrincipal = (amount: bigint) => monthlyAmounts(amount, rate, months, paymentFactor, factorDenominator);
 
   const debtBasedLimit = maxMonthlyPayment * factorDenominator / paymentFactor;
@@ -80,7 +97,7 @@ export function quoteTestLoan(input: TestLoanInput) {
   while (limit >= TEST_LOAN_MINIMUM && fromPrincipal(limit).some((row) => row.total > maxMonthlyPayment)) {
     limit -= PRINCIPAL_STEP;
   }
-  const reference = { ...affordability, annualRateBps: terms.annualRateBps };
+  const reference = { ...affordability, annualRateBps };
   if (limit < TEST_LOAN_MINIMUM) {
     return { ...reference, estimatedLimit: null, schedule: null, reason: 'INELIGIBLE_LIMIT' as const };
   }

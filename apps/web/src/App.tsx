@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   type Account,
   type SampleCase,
+  type SampleAssessment,
   type ReadyResponse,
   type StellarConfigResponse,
 } from '@stellar-p2p/shared';
@@ -9,6 +10,9 @@ import {
 import { AccountPanel, roleLabels } from './AccountPanel.js';
 import { SampleOnboarding } from './SampleOnboarding.js';
 import { SampleLoanRequests } from './SampleLoanRequests.js';
+import { SampleDefaultReviews } from './SampleDefaultReviews.js';
+import { SampleReserveFund } from './SampleReserveFund.js';
+import { SampleRestructuring } from './SampleRestructuring.js';
 import { SampleAssessmentCard } from './SampleAssessmentCard.js';
 import { WalletPanel } from './WalletPanel.js';
 import { TestCreditScore } from './TestCreditScore.js';
@@ -30,6 +34,9 @@ export function App() {
   const [sessionError, setSessionError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [borrowerCase, setBorrowerCase] = useState<SampleCase | null>(null);
+  const updateBorrowerAssessment = useCallback((assessment: SampleAssessment | null) => {
+    setBorrowerCase((record) => record ? { ...record, assessment } : record);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -142,14 +149,22 @@ export function App() {
         <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress}
           onLinked={(walletAddress) => setAccount((current) => current?.id === account.id ? { ...current, walletAddress } : current)} />
       )}
+      {(account?.role === 'REVIEWER' || account?.role === 'RISK_MANAGER') && (
+        <SampleDefaultReviews key={account.id} apiBase={API_BASE} role={account.role} />
+      )}
       {account?.role === 'REVIEWER' && (
         <SampleOnboarding key={account.id} apiBase={API_BASE} role="REVIEWER" onCase={setBorrowerCase} />
       )}
+      {account?.role === 'RISK_MANAGER' && <SampleReserveFund key={account.id} apiBase={API_BASE} />}
       {account && account.role !== 'REVIEWER' && (
+        <SampleRestructuring key={account.id} apiBase={API_BASE} role={account.role} />
+      )}
+      {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
         <section className="card sample-intake" id="yeu-cau-vay" tabIndex={-1} aria-labelledby="loan-workspace-title">
           <h2 id="loan-workspace-title">{account.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Khoản vay và trả nợ'}</h2>
           {account.role === 'LENDER' || (account.walletAddress && borrowerCase?.status === 'VERIFIED') ? (
-            <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} applicantId={borrowerCase?.applicantId} />
+            <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} applicantId={borrowerCase?.applicantId}
+              onAssessment={account.role === 'BORROWER' ? updateBorrowerAssessment : undefined} />
           ) : (
             <p className="note">Hãy gửi hồ sơ mẫu để người duyệt xác minh. Sau khi duyệt, chọn <strong>Tải lại hồ sơ</strong> ở phần <a href="#ho-so">Hồ sơ</a> để mở chức năng đăng vay.</p>
           )}
