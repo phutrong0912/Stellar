@@ -2,64 +2,58 @@ import { Router, type Request } from 'express';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import {
-  assessTestCredit, quoteTestLoan, sampleSalary, sampleFreelance, sampleLoanPurposes,
+  quoteTestLoan, sampleLoanPurposes,
   SAMPLE_FUNDING_WINDOW_MS, SAMPLE_RESERVATION_WINDOW_MS,
   SAMPLE_CONFIRMATION_WINDOW_MS, SAMPLE_WALLET_OPENING_BALANCE,
-  type PublicAccountRole, type SampleLoanOverview, type SampleLoanRequest, type SampleLoanStatus, type SampleLoanPurpose,
+  type PublicAccountRole, type SampleLoanPreview, type SampleLoanOverview, type SampleLoanRequest, type SampleLoanStatus, type SampleLoanPurpose,
 } from '@stellar-p2p/shared';
 import { endpoint, fail } from './sampleRouteSupport.js';
+import { evaluatedProfile } from './sampleProfiles.js';
 
 type Actor = {
   id: string;
   accountId: string | null;
   applicantId: string;
   status: string;
+  assessmentPolicy: string | null;
   updatedAt: Date;
   loanRole?: PublicAccountRole;
 };
-const draftInput = z.object({
-  clientRequestId: z.string().uuid(),
-  purpose: z.enum(sampleLoanPurposes),
+const loanTerms = z.object({
   principal: z.number().int().min(500_000).max(10_000_000).multipleOf(1_000),
   termMonths: z.number().int().min(1).max(6),
 }).strict();
+const draftInput = loanTerms.extend({ clientRequestId: z.string().uuid(), purpose: z.enum(sampleLoanPurposes) });
 const versionInput = z.object({ expectedVersion: z.number().int().positive() });
 const includeDetails = {
-  borrower: { select: { name: true, applicantId: true, accountId: true } },
+  borrower: { select: { name: true, applicantId: true, accountId: true, assessmentPolicy: true } },
   funding: true,
 } as const;
 type StoredRequest = Prisma.SampleLoanRequestGetPayload<{ include: typeof includeDetails }>;
 type DraftTerms = Pick<z.infer<typeof draftInput>, 'principal' | 'termMonths'>;
 
-function sampleFinances(identity: string) {
-  return identity === 'salary-worker' ? sampleSalary : identity === 'independent-worker' ? sampleFreelance : null;
-}
-
 const SAMPLE_CERTIFICATE_VALID_MS = 30 * 24 * 60 * 60 * 1000;
 
 function certificateIsValid(actor: Actor, now: Date): boolean {
-  return sampleFinances(actor.applicantId) !== null &&
-    now.getTime() < actor.updatedAt.getTime() + SAMPLE_CERTIFICATE_VALID_MS;
+  return now.getTime() < actor.updatedAt.getTime() + SAMPLE_CERTIFICATE_VALID_MS;
+}
+
+function previewTerms(actor: Actor, input: DraftTerms, now: Date) {
+  const profile = evaluatedProfile(actor.applicantId, input.termMonths, actor.assessmentPolicy);
+  if (!profile) return fail(409, 'Hồ sơ mẫu chưa có đủ dữ liệu chấm điểm.');
+  if (!certificateIsValid(actor, now)) return fail(409, 'Kết quả xác minh mẫu đã hết hạn.');
+  if (profile.assessment.grade !== 'A') return fail(409, 'Hồ sơ mẫu chưa đủ điều kiện đăng yêu cầu.');
+  return quoteTestLoan({
+    ...profile.evidence, disbursedOn: profile.evidence.assessedOn,
+    grade: profile.assessment.grade, principal: BigInt(input.principal),
+  });
 }
 
 function validateTerms(actor: Actor, input: DraftTerms, now: Date): number {
-  const fixture = sampleFinances(actor.applicantId);
-  if (!fixture) return fail(409, 'Hồ sơ mẫu này chưa có tỷ lệ xác minh nguồn thu đã xác nhận.');
-  if (!certificateIsValid(actor, now)) return fail(409, 'Chứng nhận mẫu đã hết hạn.');
-  const evidence = { ...fixture, termMonths: input.termMonths,
-    debtsByPeriod: Array.from({ length: input.termMonths }, () => fixture.debtsByPeriod[0] ?? null),
-  };
-  const assessment = assessTestCredit(evidence);
-  // Only the named Fintech fixtures permit sample publishing. They carry explicit 100% verification.
-  if (assessment.status !== 'SCORED' || assessment.grade !== 'A') {
-    return fail(409, 'Hồ sơ mẫu chưa đủ điều kiện đăng yêu cầu.');
-  }
-  const quote = quoteTestLoan({
-    ...evidence, disbursedOn: evidence.assessedOn, grade: assessment.grade, principal: BigInt(input.principal),
-  });
+  const quote = previewTerms(actor, input, now);
   if (quote.reason || quote.annualRateBps === null) {
     return fail(409, quote.estimatedLimit === null ? 'Hạn mức dưới mức vay tối thiểu.'
-      : `Điều khoản vượt khả năng trả nợ. Hạn mức mẫu: ${quote.estimatedLimit} tVND.`);
+      : `Điều khoản vượt khả năng trả nợ. Hạn mức mẫu ${quote.estimatedLimit} tVND.`);
   }
   return quote.annualRateBps;
 }
@@ -69,10 +63,12 @@ function sameIdentity(record: StoredRequest, actor: Actor): boolean {
 }
 
 function serialize(record: StoredRequest, actor: Actor): SampleLoanRequest {
+  const profile = evaluatedProfile(record.borrower.applicantId, record.termMonths, record.borrower.assessmentPolicy);
   return {
     id: record.id, version: record.version, borrower: record.borrower.name,
     status: record.status as SampleLoanStatus, purpose: record.purpose as SampleLoanPurpose,
     principal: record.principal, termMonths: record.termMonths, annualRateBps: record.annualRateBps,
+    assessment: profile ? { score: profile.assessment.score, grade: profile.assessment.grade } : null,
     fundingDeadline: record.fundingDeadline?.toISOString() ?? null,
     reservationDeadline: record.reservationDeadline?.toISOString() ?? null,
     funding: record.funding ? {
@@ -109,11 +105,11 @@ function uniqueConflict(error: unknown): boolean {
 }
 
 export function sampleLoanRequestsRouter(
-  db: PrismaClient, getActor: (req: Request, intent?: PublicAccountRole) => Promise<Actor>, clock = () => new Date(),
+  db: PrismaClient, getActor: (req: Request, intent?: PublicAccountRole, requireWallet?: boolean) => Promise<Actor>, clock = () => new Date(),
 ): Router {
   const router = Router();
-  async function verifiedActor(req: Request, intent?: PublicAccountRole): Promise<Actor> {
-    const actor = await getActor(req, intent);
+  async function verifiedActor(req: Request, intent?: PublicAccountRole, requireWallet = false): Promise<Actor> {
+    const actor = await getActor(req, intent, requireWallet);
     if (actor.loanRole !== 'LENDER' && actor.status !== 'VERIFIED') fail(403, 'Cần hồ sơ mẫu đã xác minh.');
     return actor;
   }
@@ -157,14 +153,32 @@ export function sampleLoanRequestsRouter(
         marketplace: marketplace.map((record) => serialize(record, actor)),
         lending: lending.map((record) => serialize(record, actor)),
         availableSampleFunds: canLend ? wallet?.available ?? SAMPLE_WALLET_OPENING_BALANCE : 0,
-        canPublish: canBorrow && certificateIsValid(actor, clock()),
+        canPublish: canBorrow && certificateIsValid(actor, clock()) &&
+          evaluatedProfile(actor.applicantId, 3, actor.assessmentPolicy)?.assessment.grade === 'A',
       } satisfies SampleLoanOverview;
     });
     res.json(data);
   }));
 
+  router.post('/quote', endpoint(async (req, res) => {
+    const actor = await verifiedActor(req, 'BORROWER', true);
+    const quote = previewTerms(actor, loanTerms.parse(req.body), clock());
+    res.json({
+      estimatedLimit: quote.estimatedLimit === null ? null : Number(quote.estimatedLimit),
+      remainingCash: Number(quote.remainingCash),
+      maxMonthlyPayment: Number(quote.maxMonthlyPayment),
+      annualRateBps: quote.annualRateBps,
+      totalInterest: quote.schedule ? Number(quote.schedule.totalInterest) : null,
+      totalRepayable: quote.schedule ? Number(quote.schedule.totalRepayable) : null,
+      installments: quote.schedule?.rows.map((row) => ({
+        date: row.dueDate, principal: Number(row.principal), interest: Number(row.interest), total: Number(row.total),
+      })) ?? [],
+      reason: quote.reason,
+    } satisfies SampleLoanPreview);
+  }));
+
   router.post('/', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req, 'BORROWER');
+    const actor = await verifiedActor(req, 'BORROWER', true);
     const draft = draftInput.parse(req.body);
     const annualRateBps = validateTerms(actor, draft, clock());
     const where = { borrowerCaseId_clientRequestId: { borrowerCaseId: actor.id, clientRequestId: draft.clientRequestId } };
@@ -183,7 +197,7 @@ export function sampleLoanRequestsRouter(
   }));
 
   router.post('/:id/publish', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req, 'BORROWER');
+    const actor = await verifiedActor(req, 'BORROWER', true);
     const id = requestId(req);
     const { expectedVersion } = versionInput.extend({ confirmTerms: z.literal(true) }).strict().parse(req.body);
     const record = await db.$transaction(async (tx) => {

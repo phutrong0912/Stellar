@@ -39,8 +39,8 @@ function sessionHash(req: Request) {
   return token && /^[0-9a-f]{64}$/.test(token) ? digest(token) : null;
 }
 
-function publicAccount(record: { id: string; username: string; role: string }): Account {
-  return { id: record.id, username: record.username, role: record.role as AccountRole };
+function publicAccount(record: { id: string; username: string; role: string; walletAddress: string | null }): Account {
+  return { id: record.id, username: record.username, role: record.role as AccountRole, walletAddress: record.walletAddress };
 }
 
 export async function requireAccount(db: PrismaClient, req: Request, ...roles: AccountRole[]) {

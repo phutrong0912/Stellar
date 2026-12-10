@@ -48,6 +48,11 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Người vay và người cho vay tự đăng ký. Người duyệt được cấp bằng lệnh nội bộ. Hồ sơ, yêu cầu vay và số dư mô phỏng thuộc tài khoản. API kiểm tra vai và quyền sở hữu ở các thao tác.
 - Kiểm thử tích hợp chạy với SQLite mới và kiểm tra từ chối khi thiếu phiên, sai vai, phiên đã thu hồi hoặc hết hạn. Chromium đã chạy qua ba tài khoản, bổ sung chứng từ, xác minh, đăng nhập lại, giữ chỗ, khóa và hoàn vốn.
 
+## Luồng vay mẫu theo ba nhóm
+
+- Sau đăng nhập, người vay xác minh ví Testnet bằng chữ ký SEP-53. Người vay chọn nhóm, thêm chứng từ, xem kết quả và tính hạn mức trước khi đăng yêu cầu trực tiếp từ hồ sơ đã xác minh.
+- Ca Xưởng in Mộc đi từ 5 chứng từ đến điểm 89/100, hạng A và hạn mức tham chiếu 7.940.000 tVND cho ba tháng. Kiểm thử tích hợp bao gồm ba nhóm hồ sơ, sai chữ ký, dùng lại nonce, thiếu chứng từ và vượt hạn mức.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.

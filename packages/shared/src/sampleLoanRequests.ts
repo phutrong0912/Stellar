@@ -1,3 +1,5 @@
+import type { TestLoanGrade } from './testLoanQuote.js';
+
 export type SampleLoanStatus = 'DRAFT' | 'OPEN_FOR_FUNDING' | 'RESERVED' | 'FUNDED' | 'REFUND_PENDING' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED';
 
 export const sampleLoanPurposes = ['LIVING_EXPENSES', 'WORK_EXPENSES', 'BUSINESS_EXPENSES'] as const;
@@ -17,6 +19,7 @@ export interface SampleLoanRequest {
   principal: number;
   termMonths: number;
   annualRateBps: number;
+  assessment: { score: number; grade: TestLoanGrade } | null;
   fundingDeadline: string | null;
   reservationDeadline: string | null;
   funding: {
@@ -36,4 +39,15 @@ export interface SampleLoanOverview {
   lending: SampleLoanRequest[];
   availableSampleFunds: number;
   canPublish: boolean;
+}
+
+export interface SampleLoanPreview {
+  estimatedLimit: number | null;
+  remainingCash: number;
+  maxMonthlyPayment: number;
+  annualRateBps: number | null;
+  totalInterest: number | null;
+  totalRepayable: number | null;
+  installments: { date: string; principal: number; interest: number; total: number }[];
+  reason: string | null;
 }

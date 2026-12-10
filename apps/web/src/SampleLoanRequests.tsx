@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { sampleLoanPurposes, type PublicAccountRole, type SampleLoanOverview, type SampleLoanPurpose, type SampleLoanRequest } from '@stellar-p2p/shared';
+import {
+  sampleLoanPurposes, type PublicAccountRole, type SampleApplicantId, type SampleLoanOverview,
+  type SampleLoanPreview, type SampleLoanPurpose, type SampleLoanRequest,
+} from '@stellar-p2p/shared';
 import { message, request } from './sampleApi.js';
 
 const route = '/loan-requests';
@@ -19,6 +22,7 @@ function Details({ item }: { item: SampleLoanRequest }) {
     <>
       <p><strong>{money.format(item.principal)} tVND</strong> · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
       <p>{purposeLabels[item.purpose]} <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' ? 'pill pill-ok' : 'pill pill-neutral'}>{statusLabels[item.status]}</span></p>
+      {item.assessment && <p>Tín nhiệm mẫu <strong>{item.assessment.score}/100 · Hạng {item.assessment.grade}</strong></p>}
       {item.fundingDeadline && <p>Hạn cấp vốn <time dateTime={item.fundingDeadline}>{date.format(new Date(item.fundingDeadline))}</time></p>}
       {item.funding && (
         <p>
@@ -40,15 +44,24 @@ function Details({ item }: { item: SampleLoanRequest }) {
   );
 }
 
-export function SampleLoanRequests({ apiBase, role }: { apiBase: string; role: PublicAccountRole }) {
+export function SampleLoanRequests({ apiBase, role, applicantId }: {
+  apiBase: string;
+  role: PublicAccountRole;
+  applicantId?: SampleApplicantId;
+}) {
   const [overview, setOverview] = useState<SampleLoanOverview>();
   const [amount, setAmount] = useState('3000000');
   const [term, setTerm] = useState('3');
-  const [purpose, setPurpose] = useState<SampleLoanPurpose>('LIVING_EXPENSES');
+  const [purpose, setPurpose] = useState<SampleLoanPurpose>(
+    applicantId === 'new-enterprise' || applicantId === 'small-business' ? 'BUSINESS_EXPENSES' : 'LIVING_EXPENSES',
+  );
+  const [preview, setPreview] = useState<{ key: string; data: SampleLoanPreview } | null>(null);
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pendingDraft = useRef<{ terms: string; id: string } | null>(null);
+  const termsKey = amount.trim() + '/' + term;
+  const currentPreview = preview?.key === termsKey ? preview.data : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,12 +83,28 @@ export function SampleLoanRequests({ apiBase, role }: { apiBase: string; role: P
     }
   }
 
-  async function createDraft() {
+  async function calculate() {
     const principal = Number(amount);
-    if (!/^\d+$/.test(amount.trim()) || !Number.isSafeInteger(principal) || principal < 500_000 || principal % 1_000 !== 0) {
-      setError('Nhập số tiền từ 500.000 tVND và theo bước 1.000 tVND.');
+    if (!/^\d+$/.test(amount.trim()) || !Number.isSafeInteger(principal) || principal < 500_000 || principal > 10_000_000 || principal % 1_000 !== 0) {
+      setError('Nhập từ 500.000 đến 10.000.000 tVND theo bước 1.000 tVND.');
       return;
     }
+    setBusy(true);
+    setError('');
+    setPreview(null);
+    try {
+      const data = await request<SampleLoanPreview>(apiBase, route + '/quote', { principal, termMonths: Number(term) });
+      setPreview({ key: termsKey, data });
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createDraft() {
+    if (!currentPreview || currentPreview.reason || busy) return;
+    const principal = Number(amount);
     const fields = { principal, termMonths: Number(term), purpose };
     const key = JSON.stringify(fields);
     if (pendingDraft.current?.terms !== key) pendingDraft.current = { terms: key, id: crypto.randomUUID() };
@@ -94,7 +123,9 @@ export function SampleLoanRequests({ apiBase, role }: { apiBase: string; role: P
 
   return (
     <section className="sample-loans" aria-label="Yêu cầu vay mẫu">
-      <p>Các thời hạn hiển thị theo giờ Việt Nam.</p>
+      <p>{role === 'BORROWER'
+        ? 'Chọn số tiền và kỳ hạn để xem hạn mức, lãi và số tiền phải trả trước khi đăng.'
+        : 'Xem kết quả tín nhiệm mẫu và điều khoản trước khi giữ chỗ. Các thời hạn hiển thị theo giờ Việt Nam.'}</p>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
       <div className="loan-toolbar">
         {role === 'LENDER' && overview && <p role="status">Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
@@ -103,7 +134,7 @@ export function SampleLoanRequests({ apiBase, role }: { apiBase: string; role: P
       {!overview && !error && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
       {role === 'BORROWER' && overview && <h3>Yêu cầu của bạn</h3>}
       {overview?.canPublish ? (
-        <form className="loan-draft-form" onSubmit={(event) => { event.preventDefault(); void createDraft(); }}>
+        <form className="loan-draft-form" onSubmit={(event) => { event.preventDefault(); void calculate(); }}>
           <label>Số tiền vay mẫu (tVND)<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <label>Kỳ hạn vay mẫu
             <select value={term} onChange={(e) => setTerm(e.target.value)}>
@@ -115,9 +146,40 @@ export function SampleLoanRequests({ apiBase, role }: { apiBase: string; role: P
               {sampleLoanPurposes.map((key) => <option key={key} value={key}>{purposeLabels[key]}</option>)}
             </select>
           </label>
-          <button type="submit" disabled={busy}>Lưu bản nháp</button>
+          <button type="submit" disabled={busy}>Xem hạn mức và lịch trả</button>
         </form>
       ) : role === 'BORROWER' && overview && <p>Hồ sơ này chưa có chứng nhận mẫu còn hạn để đăng vay.</p>}
+      {currentPreview && (
+        <div className="quote-preview" aria-live="polite">
+          <dl>
+            <div><dt>Hạn mức theo kỳ hạn</dt><dd>{currentPreview.estimatedLimit === null ? 'Chưa có' : money.format(currentPreview.estimatedLimit) + ' tVND'}</dd></div>
+            <div><dt>Dòng tiền còn lại mỗi tháng</dt><dd>{money.format(currentPreview.remainingCash)} tVND</dd></div>
+            <div><dt>Mức trả tối đa mỗi tháng</dt><dd>{money.format(currentPreview.maxMonthlyPayment)} tVND</dd></div>
+            {currentPreview.totalRepayable !== null && <div><dt>Tổng phải trả mẫu</dt><dd>{money.format(currentPreview.totalRepayable)} tVND</dd></div>}
+          </dl>
+          {currentPreview.reason ? (
+            <p role="status">{currentPreview.estimatedLimit === null ? 'Dòng tiền hiện tại chưa đủ để đề xuất khoản vay mẫu.'
+              : 'Số tiền yêu cầu vượt mức theo kỳ hạn. Hãy giảm số tiền hoặc chọn kỳ hạn khác.'}</p>
+          ) : (
+            <>
+              <p>Lãi mẫu {currentPreview.annualRateBps! / 100}%/năm trên dư nợ giảm dần · Tổng lãi {money.format(currentPreview.totalInterest!)} tVND · Phí mẫu 0 tVND</p>
+              <details>
+                <summary>Lịch trả dự kiến</summary>
+                <p>Ngày trả nợ minh họa theo ngày giải ngân mẫu.</p>
+                <div className="loan-quote-table" tabIndex={0} role="region" aria-label="Lịch trả minh họa">
+                  <table>
+                    <thead><tr><th scope="col">Ngày</th><th scope="col">Gốc (tVND)</th><th scope="col">Lãi (tVND)</th><th scope="col">Tổng (tVND)</th></tr></thead>
+                    <tbody>{currentPreview.installments.map((row) => (
+                      <tr key={row.date}><th scope="row">{row.date}</th><td>{money.format(row.principal)}</td><td>{money.format(row.interest)}</td><td>{money.format(row.total)}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </details>
+              <button type="button" disabled={busy} onClick={() => void createDraft()}>Lưu bản nháp</button>
+            </>
+          )}
+        </div>
+      )}
       {overview?.mine.map((item) => (
         <article key={item.id} className="note">
           <Details item={item} />

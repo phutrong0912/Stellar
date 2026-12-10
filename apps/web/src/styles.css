@@ -264,6 +264,7 @@ th {
 
 .sample-loans {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -318,6 +319,59 @@ th {
 
 .account-bar { justify-content: space-between; }
 .account-bar .pill { margin: 0; }
+
+.workflow-nav a[aria-current="step"] {
+  border-color: #3864b9;
+  background: #eaf1ff;
+}
+
+.section-heading,
+.wallet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.section-heading { justify-content: space-between; margin-bottom: 8px; }
+.section-heading h2, .section-heading .pill { margin: 0; }
+.wallet-actions { margin-top: 12px; }
+.wallet-address { overflow-wrap: anywhere; }
+
+.documents-checklist {
+  padding: 10px 14px;
+  border: 1px solid #d8e2f0;
+  border-radius: 8px;
+}
+
+.documents-checklist ul { list-style: none; padding: 0; }
+.documents-checklist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 5px 0;
+}
+.documents-checklist li .pill { margin: 0; }
+
+.assessment-card details { margin-block: 12px; }
+.assessment-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: #173578;
+}
+.assessment-score strong { font-size: 1.85rem; }
+.quote-preview { min-width: 0; padding: 14px; background: #eff5ff; border-radius: 10px; }
+.quote-preview dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 0; }
+.quote-preview dt { font-size: .9rem; }
+.quote-preview dd { margin: 0; color: #173578; font-weight: 700; }
+.quote-preview details { margin-top: 8px; }
+.quote-preview button { margin-top: 12px; }
+.reference-tools { margin-bottom: 24px; }
+.reference-tools[open] summary { margin-bottom: 12px; }
 
 .workflow-nav ol {
   counter-reset: workflow;

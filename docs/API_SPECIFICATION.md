@@ -45,6 +45,13 @@ Tiền tố `/v1/sample-onboarding`. Các route sử dụng hồ sơ và chứng
 
 Người duyệt được cấp bằng lệnh nội bộ. Mật khẩu băm scrypt với salt riêng. Cookie phiên có HttpOnly và SameSite Strict, hết hạn sau 12 giờ. API kiểm tra phiên và vai từ SQLite ở mỗi thao tác, kiểm tra Origin trên yêu cầu ghi từ trình duyệt và giới hạn lượt thử đăng nhập và đăng ký.
 
+### Xác minh ví và đánh giá hồ sơ mẫu
+
+- `POST /v1/wallet/challenge` nhận địa chỉ Stellar của vai người vay hoặc người cho vay. Phản hồi chứa thông điệp Testnet và nonce trong 5 phút.
+- `POST /v1/wallet/verify` nhận nonce và chữ ký SEP-53 dạng base64. API đối chiếu chữ ký với địa chỉ và tài khoản, dùng nonce một lần và lưu địa chỉ công khai duy nhất mỗi tài khoản.
+- Hồ sơ mới yêu cầu người vay đã liên kết ví và đồng ý xử lý dữ liệu mẫu. Danh mục trả ba nhóm và bộ chứng từ tương ứng. Chỉ ghi nhận xác minh sau khi có bộ chứng từ của nhóm. Kết quả hồ sơ chứa tổng điểm, hạng, các tiêu chí và dữ liệu tài chính mẫu dùng trong đánh giá.
+- `POST /v1/sample-onboarding/loan-requests/quote` nhận số tiền và kỳ hạn. Tính hạn mức, khoản trả tối đa và lịch trả dự kiến từ hồ sơ của tài khoản. Tạo và đăng yêu cầu kiểm tra lại quyền, ví, hồ sơ, hạn mức và điều khoản. Danh sách cho vay hiển thị điểm và hạng mẫu cùng điều khoản khoản vay.
+
 
 | Endpoint | Quyền và tác động |
 | --- | --- |

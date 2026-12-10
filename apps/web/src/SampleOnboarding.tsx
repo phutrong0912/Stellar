@@ -18,10 +18,10 @@ const labels = {
 };
 
 const borrowerHints = {
-  DRAFT: 'Thêm ít nhất một chứng từ mẫu rồi gửi hồ sơ để duyệt.',
+  DRAFT: 'Thêm chứng từ có sẵn rồi gửi hồ sơ để duyệt.',
   SUBMITTED: 'Sau khi người duyệt lưu kết quả, chọn Tải lại hồ sơ để xem kết quả.',
   NEEDS_INFO: 'Thêm chứng từ theo yêu cầu rồi gửi lại hồ sơ.',
-  VERIFIED: 'Bạn có thể mở phần Yêu cầu vay để tiếp tục.',
+  VERIFIED: 'Mở Kết quả tín nhiệm để xem điểm và bước tiếp theo.',
   REJECTED: 'Mở lịch sử xử lý để xem kết quả duyệt.',
 };
 
@@ -65,13 +65,14 @@ function CaseDetails({ record }: { record: SampleCase }) {
   );
 }
 
-function Borrower({ apiBase, catalog, onVerified }: {
+function Borrower({ apiBase, catalog, onCase }: {
   apiBase: string;
   catalog: SampleCatalog;
-  onVerified: (verified: boolean) => void;
+  onCase: (record: SampleCase | null) => void;
 }) {
   const [record, setRecord] = useState<SampleCase | null>(null);
-  const [applicant, setApplicant] = useState<SampleApplicantId>('salary-worker');
+  const [applicant, setApplicant] = useState<SampleApplicantId>('new-enterprise');
+  const [consent, setConsent] = useState(false);
   const [template, setTemplate] = useState<SampleDocumentId>('bank-statement');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -92,16 +93,15 @@ function Borrower({ apiBase, catalog, onVerified }: {
     return () => controller.abort();
   }, [apiBase]);
 
-  const verified = record?.status === 'VERIFIED';
   useEffect(() => {
-    onVerified(verified);
-  }, [verified, onVerified]);
+    onCase(record);
+  }, [record, onCase]);
 
   async function create() {
     setBusy(true);
     setError('');
     try {
-      setRecord(await request<SampleCase>(apiBase, '/case', { applicantId: applicant }));
+      setRecord(await request<SampleCase>(apiBase, '/case', { applicantId: applicant, consent: true }));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -123,7 +123,11 @@ function Borrower({ apiBase, catalog, onVerified }: {
 
   const editable = record?.status === 'DRAFT' || record?.status === 'NEEDS_INFO';
   const supplementRequiredSince = record?.supplementRequiredSince ?? null;
-  const templates = catalog.documents.filter((item) => !record?.documents.some((doc) =>
+  const eligibleDocuments = record?.requiredDocuments.length
+    ? record.requiredDocuments.flatMap((id) => catalog.documents.filter((item) => item.id === id))
+    : catalog.documents;
+  const presentDocuments = new Set(record?.documents.filter((item) => item.status !== 'SUPERSEDED').map((item) => item.templateId));
+  const templates = eligibleDocuments.filter((item) => !record?.documents.some((doc) =>
     doc.templateId === item.id && (supplementRequiredSince === null || doc.addedVersion > supplementRequiredSince),
   ));
   const selectedTemplate = templates.some((item) => item.id === template) ? template : templates[0]?.id;
@@ -137,7 +141,22 @@ function Borrower({ apiBase, catalog, onVerified }: {
           <CaseDetails record={record} />
           <p className="next-action" role="status">{borrowerHints[record.status]}</p>
           <div className="sample-case">
-            {record.status === 'VERIFIED' && <a className="action-link" href="#yeu-cau-vay">Mở yêu cầu vay</a>}
+            {record.status === 'VERIFIED' && <a className="action-link" href="#ket-qua">Xem kết quả tín nhiệm</a>}
+            {editable && !!record.requiredDocuments.length && (
+              <div className="documents-checklist">
+                <strong>Chứng từ theo nhóm hồ sơ</strong>
+                <ul>
+                  {eligibleDocuments.map((item) => (
+                    <li key={item.id}>
+                      <span>{item.title}</span>
+                      <span className={'pill ' + (presentDocuments.has(item.id) ? 'pill-ok' : 'pill-neutral')}>
+                        {presentDocuments.has(item.id) ? 'Đã thêm' : 'Chưa thêm'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {editable && selectedTemplate && (
               <form onSubmit={(event) => {
                 event.preventDefault();
@@ -165,14 +184,21 @@ function Borrower({ apiBase, catalog, onVerified }: {
         </>
       ) : (
         <form onSubmit={(event) => { event.preventDefault(); void create(); }}>
-          <label>Chọn người nộp giả lập
-            <select value={applicant} onChange={(event) => setApplicant(event.target.value as SampleApplicantId)}>
-              {catalog.applicants.map((item) => (
-                <option key={item.id} value={item.id}>{item.name} · {item.segment}</option>
-              ))}
-            </select>
+          <fieldset className="role-options">
+            <legend>Chọn nhóm hồ sơ</legend>
+            {catalog.applicants.map((item) => (
+              <label className="role-option" key={item.id}>
+                <input type="radio" name="applicant" value={item.id} checked={applicant === item.id}
+                  onChange={() => setApplicant(item.id)} />
+                <span><strong>{item.segment}</strong><small>{item.description}</small></span>
+              </label>
+            ))}
+          </fieldset>
+          <label className="sample-loan-confirm">
+            <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
+            Tôi đồng ý cho ứng dụng xử lý hồ sơ và chứng từ mẫu để thử luồng tín nhiệm.
           </label>
-          <button type="submit" disabled={busy}>Tạo hồ sơ mẫu</button>
+          <button type="submit" disabled={busy || !consent}>Tạo hồ sơ mẫu</button>
         </form>
       )}
     </>
@@ -228,7 +254,7 @@ function Reviewer({ apiBase }: { apiBase: string }) {
         {queue.length === 0 && <p>Chưa có hồ sơ đã gửi.</p>}
         {queue.map((item) => (
           <button key={item.id} type="button" disabled={busy} onClick={() => void act(() => openCase(item.id))}>
-            {item.name} · {labels[item.status]} · {item.id.slice(0, 8)}
+            {item.name} · {labels[item.status]} · {item.submittedBy ?? item.id.slice(0, 8)}
           </button>
         ))}
         {record && <CaseDetails record={record} />}
@@ -264,10 +290,10 @@ function Reviewer({ apiBase }: { apiBase: string }) {
   );
 }
 
-export function SampleOnboarding({ apiBase, role, onVerified }: {
+export function SampleOnboarding({ apiBase, role, onCase }: {
   apiBase: string;
   role: 'BORROWER' | 'REVIEWER';
-  onVerified: (verified: boolean) => void;
+  onCase: (record: SampleCase | null) => void;
 }) {
   const [catalog, setCatalog] = useState<SampleCatalog | null>(null);
   const [error, setError] = useState('');
@@ -292,14 +318,14 @@ export function SampleOnboarding({ apiBase, role, onVerified }: {
       ) : (
         <>
           <h2 id="sample-title">Hồ sơ và chứng từ</h2>
-          <p>Tạo hồ sơ từ dữ liệu có sẵn, thêm chứng từ rồi gửi để xác minh.</p>
+          <p>Chọn một nhóm, thêm chứng từ có sẵn rồi gửi để người duyệt đối chiếu.</p>
           {error && (
             <p role="alert" className="pill pill-err">{error}{' '}
               <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1); }}>Thử lại</button>
             </p>
           )}
           {!catalog && !error && <p>Đang tải mẫu hồ sơ…</p>}
-          {catalog && <Borrower apiBase={apiBase} catalog={catalog} onVerified={onVerified} />}
+          {catalog && <Borrower apiBase={apiBase} catalog={catalog} onCase={onCase} />}
         </>
       )}
     </section>

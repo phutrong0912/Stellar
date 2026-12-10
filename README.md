@@ -44,13 +44,13 @@ Hạn mức và số tiền vay trên màn hình được làm tròn xuống hà
 
 Sau `npm run setup`, chạy `npm run auth:create-reviewer -- demo-reviewer` để cấp tài khoản người duyệt. Lệnh in mật khẩu sinh ngẫu nhiên. Khởi động Web và API bằng `npm run dev`.
 
-1. **Người vay** đăng ký, chọn vai Người vay, tạo hồ sơ An mẫu, thêm chứng từ rồi gửi duyệt.
+1. **Người vay** đăng ký và kết nối Freighter (Varial) trên Stellar Testnet. Ký thông điệp để xác minh địa chỉ ví. Chọn một trong ba nhóm gồm người hưởng lương, hộ/cá nhân kinh doanh hoặc doanh nghiệp siêu nhỏ/mới thành lập. Chọn nhóm doanh nghiệp để thử ca **Xưởng in Mộc**. Đồng ý xử lý dữ liệu mẫu, thêm chứng từ rồi gửi duyệt.
 2. **Người duyệt** dùng tài khoản đã cấp ở một cửa sổ riêng. Vào hàng chờ, yêu cầu bổ sung kèm lý do hoặc xác minh hồ sơ.
-3. **Người vay** tải lại hồ sơ, thực hiện bổ sung nếu có. Khi hồ sơ đã xác minh, mở **Yêu cầu vay**, lưu bản nháp, xác nhận điều khoản và đăng.
+3. **Người vay** tải lại hồ sơ, thực hiện bổ sung nếu có. Khi hồ sơ đã xác minh, xem **Kết quả tín nhiệm** của chính hồ sơ đó rồi mở **Yêu cầu vay**, xem hạn mức và lịch trả, lưu bản nháp, xác nhận điều khoản và đăng.
 4. **Người cho vay** đăng ký vai Người cho vay trong hồ sơ trình duyệt khác. Mở **Cấp vốn mẫu**, giữ chỗ, xác nhận điều khoản và khóa đủ vốn.
 5. **Người vay** tải lại yêu cầu và chọn **Hủy và yêu cầu hoàn vốn**. **Người cho vay** tải lại danh sách rồi chọn **Nhận hoàn vốn mẫu**.
 
-Mỗi người cho vay bắt đầu với 10 triệu tVND. Yêu cầu chờ vốn tối đa 72 giờ, giữ chỗ tối đa 30 phút trong thời hạn cấp vốn và chuyển sang chờ hoàn nếu quá 24 giờ sau khi khóa. Tiền mẫu và chứng từ mẫu lưu trong SQLite. Hạn mức vẫn dùng dữ liệu Fintech của ca mẫu. Giải ngân trên Stellar và xác minh chứng từ thật thuộc các pha sau.
+Mỗi người cho vay bắt đầu với 10 triệu tVND. Yêu cầu chờ vốn tối đa 72 giờ, giữ chỗ tối đa 30 phút trong thời hạn cấp vốn và chuyển sang chờ hoàn nếu quá 24 giờ sau khi khóa. Tiền mẫu và chứng từ mẫu lưu trong SQLite. Ca Xưởng in Mộc có dữ liệu thực thu, chi phí và công nợ giả lập. Các mức điểm định tính và lãi suất là tham số minh họa cho demo. Giải ngân trên Stellar và xác minh chứng từ thật thuộc các pha sau.
 
 ## 2. Bản đồ dự án (Dành cho cả nhóm Fintech và IT)
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   type Account,
+  type SampleCase,
   type ReadyResponse,
   type StellarConfigResponse,
 } from '@stellar-p2p/shared';
@@ -8,6 +9,8 @@ import {
 import { AccountPanel, roleLabels } from './AccountPanel.js';
 import { SampleOnboarding } from './SampleOnboarding.js';
 import { SampleLoanRequests } from './SampleLoanRequests.js';
+import { SampleAssessmentCard } from './SampleAssessmentCard.js';
+import { WalletPanel } from './WalletPanel.js';
 import { TestCreditScore } from './TestCreditScore.js';
 import { TestLoanQuote } from './TestLoanQuote.js';
 import { fetchJson, message, RequestError } from './sampleApi.js';
@@ -26,7 +29,7 @@ export function App() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionError, setSessionError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
-  const [verified, setVerified] = useState(false);
+  const [borrowerCase, setBorrowerCase] = useState<SampleCase | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +50,7 @@ export function App() {
     try {
       await fetchJson(API_BASE + '/v1/auth/logout', {});
       setAccount(null);
-      setVerified(false);
+      setBorrowerCase(null);
       history.replaceState(null, '', location.pathname + location.search);
       window.scrollTo(0, 0);
     } catch (error) {
@@ -89,10 +92,10 @@ export function App() {
   return (
     <main className="container" id="main-content">
       <header className="header">
-        <span className="badge">Stellar · Bản mô phỏng</span>
-        <h1>Vay ngang hàng dựa trên tín nhiệm</h1>
-        <p>Thử nộp và xác minh hồ sơ, xem điểm tín nhiệm và hạn mức tham chiếu, rồi đăng yêu cầu vay hoặc cấp vốn mẫu.</p>
-        <p className="demo-disclosure">Dùng hồ sơ giả lập và tVND (tiền mẫu) cho toàn bộ thao tác.</p>
+        <span className="badge">Stellar Testnet · Bản thử</span>
+        <h1>Vay vốn dựa trên dòng tiền đã xác minh</h1>
+        <p>Người vay chứng minh thu nhập hoặc doanh thu để nhận hạn mức tham chiếu. Người cho vay xem kết quả và tự chọn khoản muốn cấp vốn.</p>
+        <p className="demo-disclosure">Dùng chứng từ và tiền mẫu. Ví Testnet dùng để xác minh địa chỉ ở bước đầu.</p>
       </header>
 
       {sessionError && <p role="alert" className="pill pill-err">{sessionError}</p>}
@@ -116,29 +119,49 @@ export function App() {
         <>
           <nav className="workflow-nav" aria-label="Các bước trải nghiệm">
             <ol>
-              <li><a href="#ho-so">Hồ sơ</a></li>
-              <li><a href="#cham-diem">Điểm tín nhiệm</a></li>
-              <li><a href="#han-muc">Hạn mức và lịch trả</a></li>
-              <li><a href="#yeu-cau-vay">Yêu cầu vay</a></li>
+              <li><a href="#vi" aria-current={!account.walletAddress ? 'step' : undefined}>Kết nối ví</a></li>
+              <li><a href="#ho-so" aria-current={account.walletAddress && (!borrowerCase || borrowerCase.status === 'DRAFT' || borrowerCase.status === 'NEEDS_INFO') ? 'step' : undefined}>Nộp hồ sơ</a></li>
+              <li><a href="#ket-qua" aria-current={account.walletAddress && borrowerCase?.status === 'SUBMITTED' ? 'step' : undefined}>Xem kết quả</a></li>
+              <li><a href="#yeu-cau-vay" aria-current={account.walletAddress && borrowerCase?.status === 'VERIFIED' ? 'step' : undefined}>Đăng yêu cầu vay</a></li>
             </ol>
           </nav>
-          <SampleOnboarding key={account.id} apiBase={API_BASE} role="BORROWER" onVerified={setVerified} />
-          <TestCreditScore />
-          <TestLoanQuote />
+          <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress}
+            onLinked={(walletAddress) => setAccount((current) => current?.id === account.id ? { ...current, walletAddress } : current)} />
+          {account.walletAddress ? (
+            <SampleOnboarding key={account.id} apiBase={API_BASE} role="BORROWER" onCase={setBorrowerCase} />
+          ) : (
+            <section className="card sample-intake" id="ho-so">
+              <h2>Hồ sơ và chứng từ</h2>
+              <p>Liên kết <a href="#vi">ví Testnet</a> để bắt đầu tạo hồ sơ.</p>
+            </section>
+          )}
+          <SampleAssessmentCard record={borrowerCase} />
         </>
       )}
+      {account?.role === 'LENDER' && (
+        <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress}
+          onLinked={(walletAddress) => setAccount((current) => current?.id === account.id ? { ...current, walletAddress } : current)} />
+      )}
       {account?.role === 'REVIEWER' && (
-        <SampleOnboarding key={account.id} apiBase={API_BASE} role="REVIEWER" onVerified={setVerified} />
+        <SampleOnboarding key={account.id} apiBase={API_BASE} role="REVIEWER" onCase={setBorrowerCase} />
       )}
       {account && account.role !== 'REVIEWER' && (
         <section className="card sample-intake" id="yeu-cau-vay" tabIndex={-1} aria-labelledby="loan-workspace-title">
           <h2 id="loan-workspace-title">{account.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Yêu cầu vay'}</h2>
-          {account.role === 'LENDER' || verified ? (
-            <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} />
+          {account.role === 'LENDER' || (account.walletAddress && borrowerCase?.status === 'VERIFIED') ? (
+            <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} applicantId={borrowerCase?.applicantId} />
           ) : (
             <p className="note">Hãy gửi hồ sơ mẫu để người duyệt xác minh. Sau khi duyệt, chọn <strong>Tải lại hồ sơ</strong> ở phần <a href="#ho-so">Hồ sơ</a> để mở chức năng đăng vay.</p>
           )}
         </section>
+      )}
+
+      {account?.role === 'BORROWER' && (
+        <details className="card reference-tools">
+          <summary>Xem thêm các tình huống tính thử</summary>
+          <TestCreditScore />
+          <TestLoanQuote />
+        </details>
       )}
 
       <details className="card">

@@ -8,6 +8,7 @@ import type {
 import type { PrismaClient } from '@prisma/client';
 import { sampleOnboardingRouter } from './sampleOnboarding.js';
 import { accountRouter } from './accounts.js';
+import { walletRouter } from './wallet.js';
 import type { AppConfig } from './config.js';
 
 export interface AppDependencies {
@@ -94,7 +95,7 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
   });
 
   if (sampleDb) {
-    app.use(['/v1/auth', '/v1/sample-onboarding'], (req, res, next) => {
+    app.use(['/v1/auth', '/v1/wallet', '/v1/sample-onboarding'], (req, res, next) => {
       const origin = req.get('Origin');
       if (req.method === 'POST' && origin && !allowedOrigins.includes(origin)) {
         res.status(403).json({ message: 'Nguồn gửi yêu cầu không hợp lệ.' });
@@ -103,6 +104,7 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
       next();
     });
     app.use('/v1/auth', accountRouter(sampleDb));
+    app.use('/v1/wallet', walletRouter(sampleDb, config.webOrigin));
     app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken));
   }
 

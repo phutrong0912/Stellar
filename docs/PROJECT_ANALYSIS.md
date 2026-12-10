@@ -49,6 +49,12 @@ Hạn mức và tiền yêu cầu vay làm tròn xuống hàng nghìn, với ng�
 
 Theo mục 3–5 của PDF phản hồi Fintech, khóa một yêu cầu khi đăng thành công theo định danh người vay. Lượt giữ chỗ hết hạn ở mốc sớm hơn giữa lúc giữ chỗ +30 phút và lúc đăng +72 giờ. Nếu chỉ hết hạn giữ chỗ, yêu cầu trở lại chờ cấp vốn. Nếu hết hạn cấp vốn, giải phóng giới hạn một yêu cầu. SQLite quản lý cập nhật trạng thái và ngăn hai người giữ cùng một yêu cầu.
 
+### Phạm vi hồ sơ theo PDF cập nhật
+
+- Mục 2.2–2.3 và tin nhắn Fintech đưa nhóm doanh nghiệp siêu nhỏ/mới thành lập vào cùng người hưởng lương và hộ/cá nhân kinh doanh. Mô tả tại mục 3.3.1 vẫn ghi hai lựa chọn. Danh mục demo theo xác nhận mới và hiển thị ba nhóm.
+- Ca Xưởng in Mộc dùng ba tháng thực thu, giá vốn, chi phí vận hành, thuế và nợ mẫu. Công nợ và giá trị hóa đơn chưa thu được dùng để đối chiếu. Điểm định tính do ca mẫu cung cấp. Mục chưa từng vay dùng 5/10 làm giả định minh họa, cần xác nhận khi chuyển sang chính sách chung. Lãi suất, phí và hạng được phép đăng tiếp tục theo phạm vi mô phỏng đã có.
+- Freighter/Varial ký thông điệp SEP-53 để liên kết địa chỉ Testnet với tài khoản. Dữ liệu hồ sơ, điểm demo, yêu cầu và dòng tiền mẫu lưu cục bộ. Phát hành SBT, ký giao dịch cấp vốn Soroban và giải ngân thuộc các pha tích hợp sau.
+
 Luồng hiện dùng `applicantId` của hồ sơ giả lập như định danh KYC và phiên mẫu để xác nhận điều khoản. An và Bình lấy hạng từ các ca PDF có tỷ lệ xác minh 100%; Chi chưa có tỷ lệ tương ứng để đăng. Chứng nhận giả lập tính từ lúc hồ sơ mẫu được xác minh và hiệu lực 30 ngày. Dữ liệu nợ định kỳ của hai ca đã biết có cùng mức trong các kỳ mô phỏng. Không chuyển các giả định này sang hồ sơ thật hoặc thao tác Stellar.
 
 ### Khóa và hoàn vốn mô phỏng

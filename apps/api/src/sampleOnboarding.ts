@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { endpoint, fail } from './sampleRouteSupport.js';
 import { sampleLoanRequestsRouter } from './sampleLoanRequests.js';
 import { requireAccount } from './accounts.js';
+import { evaluatedProfile, missingProfileDocuments, profileFor, profilePolicy, sampleProfilesInCatalog } from './sampleProfiles.js';
 import {
   sampleApplicantIds,
   sampleDocumentIds,
@@ -17,18 +18,17 @@ import {
   type PublicAccountRole,
 } from '@stellar-p2p/shared';
 
-const applicants: SampleCatalog['applicants'] = [
-  { id: 'salary-worker', name: 'An (mẫu)', segment: 'Người hưởng lương' },
-  { id: 'independent-worker', name: 'Bình (mẫu)', segment: 'Người làm tự do' },
-  { id: 'small-business', name: 'Chi (mẫu)', segment: 'Hộ kinh doanh' },
-];
 const documents: SampleCatalog['documents'] = [
-  { id: 'bank-statement', title: 'Sao kê mẫu', source: 'Ngân hàng giả lập', period: '08–10/2026' },
+  { id: 'bank-statement', title: 'Sao kê mẫu', source: 'Ngân hàng giả lập', period: '09–11/2026' },
   { id: 'payroll', title: 'Bảng lương mẫu', source: 'Đơn vị sử dụng lao động giả lập', period: '10/2026' },
   { id: 'employment-contract', title: 'Hợp đồng lao động mẫu', source: 'Đơn vị sử dụng lao động giả lập', period: '2026' },
   { id: 'sales-invoice', title: 'Hóa đơn bán hàng mẫu', source: 'Đơn vị bán hàng giả lập', period: '10/2026' },
   { id: 'paid-order', title: 'Chứng từ thanh toán đơn hàng mẫu', source: 'Đối tác giả lập', period: '10/2026' },
   { id: 'utility-receipt', title: 'Biên lai điện nước mẫu', source: 'Đơn vị tiện ích giả lập', period: '10/2026' },
+  { id: 'business-registration', title: 'Đăng ký doanh nghiệp và thông tin đại diện mẫu', source: 'Bộ hồ sơ định danh mẫu', period: '2026' },
+  { id: 'business-bank-statement', title: 'Sao kê tài khoản doanh nghiệp mẫu', source: 'Ngân hàng giả lập', period: '09–11/2026' },
+  { id: 'operating-expenses', title: 'Bảng giá vốn, chi phí và thuế mẫu', source: 'Sổ kế toán mô phỏng', period: '09–11/2026' },
+  { id: 'supplier-payments', title: 'Công nợ và lịch thanh toán nhà cung cấp mẫu', source: 'Đối tác giả lập', period: '09–11/2026' },
 ];
 
 const versionInput = z.object({ expectedVersion: z.number().int().positive().max(2_147_483_646) });
@@ -63,8 +63,12 @@ function serializeSummary(record: Pick<StoredCase, 'id' | 'name' | 'segment' | '
 }
 
 function serialize(record: StoredCase): SampleCase {
+  const applicant = profileFor(record.applicantId);
   return {
     ...serializeSummary(record),
+    applicantId: record.applicantId as SampleCase['applicantId'],
+    requiredDocuments: record.assessmentPolicy === profilePolicy ? [...applicant?.documents ?? []] : [],
+    assessment: record.status === 'VERIFIED' ? evaluatedProfile(record.applicantId, 3, record.assessmentPolicy)?.assessment ?? null : null,
     supplementRequiredSince: record.supplementRequiredSince,
     documents: record.documents.map(({ id, templateId, title, source, period, status, addedVersion }) => ({
       id, templateId: templateId as SampleCase['documents'][number]['templateId'],
@@ -89,9 +93,10 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
     return reviewerHash !== null && timingSafeEqual(hash, reviewerHash);
   }
 
-  async function borrowerIdentity(req: Request) {
+  async function borrowerIdentity(req: Request, requireWallet = false) {
     if (!reviewerHash) {
       const account = await requireAccount(db, req, 'BORROWER');
+      if (requireWallet && !account.walletAddress) return fail(403, 'Hãy kết nối ví Stellar Testnet trước.');
       return { accountId: account.id, ownerTokenHash: digest('account:' + account.id).toString('hex') };
     }
     const hash = digest(bearer(req));
@@ -107,8 +112,8 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
     }
   }
 
-  async function getOwned(req: Request): Promise<StoredCase> {
-    const { ownerTokenHash } = await borrowerIdentity(req);
+  async function getOwned(req: Request, requireWallet = false): Promise<StoredCase> {
+    const { ownerTokenHash } = await borrowerIdentity(req, requireWallet);
     const record = await db.sampleIntakeCase.findUnique({
       where: { ownerTokenHash },
       include: caseInclude,
@@ -116,11 +121,14 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
     return record ?? fail(404, 'Chưa có hồ sơ mẫu cho phiên này.');
   }
 
-  async function getLoanActor(req: Request, intent?: PublicAccountRole) {
+  async function getLoanActor(req: Request, intent?: PublicAccountRole, requireWallet = false) {
     if (reviewerHash) return getOwned(req);
     const account = await requireAccount(db, req, ...(intent ? [intent] : ['BORROWER', 'LENDER'] as const));
     const loanRole = account.role as PublicAccountRole;
     if (loanRole === 'BORROWER') {
+      if (requireWallet && !account.walletAddress) {
+        return fail(403, 'Hãy kết nối ví Stellar Testnet trước.');
+      }
       const record = await db.sampleIntakeCase.findUnique({ where: { accountId: account.id } });
       if (!record) return fail(403, 'Cần hồ sơ mẫu đã xác minh.');
       return { ...record, loanRole };
@@ -171,23 +179,31 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
   router.use('/loan-requests', sampleLoanRequestsRouter(db, getLoanActor, now));
 
   router.get('/catalog', (_req, res) => {
-    res.json({ applicants, documents, reviewEnabled: true } satisfies SampleCatalog);
+    res.json({ applicants: sampleProfilesInCatalog, documents, reviewEnabled: true } satisfies SampleCatalog);
   });
 
   router.post('/case', endpoint(async (req, res) => {
-    const { ownerTokenHash, accountId } = await borrowerIdentity(req);
-    const { applicantId } = z.object({ applicantId: z.enum(sampleApplicantIds) }).strict().parse(req.body);
-    const applicant = applicants.find((item) => item.id === applicantId)!;
+    const { ownerTokenHash, accountId } = await borrowerIdentity(req, true);
+    const { applicantId, consent } = z.object({
+      applicantId: z.enum(sampleApplicantIds), consent: z.literal(true).optional(),
+    }).strict().parse(req.body);
+    if (accountId && !consent) return fail(400, 'Cần xác nhận đồng ý xử lý dữ liệu mẫu.');
+    if (accountId && applicantId === 'independent-worker') return fail(400, 'Hãy chọn một trong ba nhóm hồ sơ hiện tại.');
+    const applicant = profileFor(applicantId)!;
     const record = await db.sampleIntakeCase.upsert({
       where: { ownerTokenHash },
       update: {},
       create: {
         applicantId,
+        assessmentPolicy: accountId ? profilePolicy : null,
         name: applicant.name,
         segment: applicant.segment,
         ownerTokenHash,
         accountId,
-        events: { create: { version: 1, actor: 'BORROWER', action: 'CREATED' } },
+        events: { create: {
+          version: 1, actor: 'BORROWER', action: 'CREATED',
+          note: accountId ? 'Đã đồng ý xử lý hồ sơ mẫu.' : undefined,
+        } },
       },
       include: caseInclude,
     }).catch(async (error: unknown) => {
@@ -210,12 +226,16 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
     const { expectedVersion, templateId } = versionInput.extend({
       templateId: z.enum(sampleDocumentIds),
     }).strict().parse(req.body);
-    const record = await getOwned(req);
+    const record = await getOwned(req, true);
     assertVersion(record, expectedVersion);
     if (record.status !== 'DRAFT' && record.status !== 'NEEDS_INFO') {
       fail(409, 'Chỉ thêm chứng từ khi hồ sơ là bản nháp hoặc cần bổ sung.');
     }
     const template = documents.find((item) => item.id === templateId)!;
+    if (record.assessmentPolicy === profilePolicy &&
+        !profileFor(record.applicantId)?.documents.some((id) => id === templateId)) {
+      return fail(400, 'Chứng từ này không thuộc nhóm hồ sơ đã chọn.');
+    }
     const latest = record.documents.filter((doc) => doc.templateId === templateId).at(-1);
     if (latest && (record.supplementRequiredSince === null || latest.addedVersion > record.supplementRequiredSince)) {
       fail(409, 'Chứng từ mẫu đã được thêm trong lượt nộp này.');
@@ -238,7 +258,7 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
 
   router.post('/case/submit', endpoint(async (req, res) => {
     const { expectedVersion } = versionInput.strict().parse(req.body);
-    const record = await getOwned(req);
+    const record = await getOwned(req, true);
     assertVersion(record, expectedVersion);
     if (record.status !== 'DRAFT' && record.status !== 'NEEDS_INFO') fail(409, 'Hồ sơ không ở trạng thái cho phép gửi duyệt.');
     if (record.documents.length === 0) fail(409, 'Hãy thêm ít nhất một chứng từ mẫu.');
@@ -261,9 +281,12 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
     const records = await db.sampleIntakeCase.findMany({
       where: reviewableCases,
       orderBy: { updatedAt: 'desc' },
-      select: { id: true, name: true, segment: true, status: true, version: true, updatedAt: true },
+      select: {
+        id: true, name: true, segment: true, status: true, version: true, updatedAt: true,
+        account: { select: { username: true } },
+      },
     });
-    res.json(records.map(serializeSummary));
+    res.json(records.map((record) => ({ ...serializeSummary(record), submittedBy: record.account?.username })));
   }));
 
   async function getReviewCase(req: Request): Promise<StoredCase> {
@@ -286,6 +309,14 @@ export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legac
     assertVersion(record, expectedVersion);
     if (record.status !== 'SUBMITTED') fail(409, 'Hồ sơ chưa sẵn sàng để duyệt.');
     if (decision !== 'VERIFY' && !note) fail(400, 'Hãy nhập lý do để người nộp biết cần xử lý gì.');
+    if (decision === 'VERIFY' && record.assessmentPolicy === profilePolicy) {
+      const present = record.documents.filter((doc) => doc.status === 'PENDING' || doc.status === 'VERIFIED');
+      const missing = missingProfileDocuments(record.applicantId, present.map((doc) => doc.templateId as SampleCase['requiredDocuments'][number]));
+      if (missing.length) {
+        const titles = documents.filter((doc) => missing.includes(doc.id)).map((doc) => doc.title);
+        return fail(409, 'Hãy yêu cầu bổ sung các chứng từ còn thiếu. ' + titles.join(', '));
+      }
+    }
     const nextStatus: Record<SampleDecision, SampleCaseStatus> = {
       REQUEST_INFO: 'NEEDS_INFO', VERIFY: 'VERIFIED', REJECT: 'REJECTED',
     };

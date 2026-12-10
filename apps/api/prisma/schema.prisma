@@ -27,9 +27,20 @@ model Account {
   username     String           @unique
   passwordHash String
   role         String
+  walletAddress String?          @unique
   createdAt    DateTime         @default(now())
   sessions     AccountSession[]
   intakeCase   SampleIntakeCase?
+  walletChallenge WalletChallenge?
+}
+
+model WalletChallenge {
+  accountId String   @id
+  nonce     String
+  address   String
+  message   String
+  expiresAt DateTime
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
 }
 
 model AccountSession {
@@ -47,6 +58,7 @@ model SampleIntakeCase {
   accountId               String?                @unique
   account                 Account?               @relation(fields: [accountId], references: [id], onDelete: Restrict)
   applicantId             String
+  assessmentPolicy        String?
   name                    String
   segment                 String
   status                  String                 @default("DRAFT")

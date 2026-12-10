@@ -21,7 +21,7 @@ test('persists the sample application through review, supplementation and a fina
   const dbUrl = 'file:' + dbPath.replaceAll('\\', '/');
   const db = new PrismaClient({ datasourceUrl: dbUrl });
   t.after(async () => { await db.$disconnect(); await rm(dir, { recursive: true, force: true }); });
-  for (const name of ['001_sample_intake.sql', '004_accounts.sql']) {
+  for (const name of ['001_sample_intake.sql', '004_accounts.sql', '005_wallet_and_demo_profiles.sql']) {
     const migration = await readFile(new URL('../../../database/migrations/' + name, import.meta.url), 'utf8');
     for (const statement of migration.split(';').map((entry) => entry.trim()).filter(Boolean)) {
       await db.$executeRawUnsafe(statement);

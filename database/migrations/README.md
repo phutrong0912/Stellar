@@ -6,4 +6,5 @@
 - `001_sample_intake.sql` bổ sung ba bảng hồ sơ mẫu và giữ nguyên dữ liệu cũ. Setup cục bộ dùng `npm run db:push`; kiểm thử tích hợp tạo SQLite tạm từ SQL này.
 - `002_sample_loan_requests.sql` bổ sung bản nháp, trạng thái đăng và giữ chỗ mẫu. Chạy `npm run setup` để đồng bộ SQLite trên nhánh hiện tại.
 - `004_accounts.sql` bổ sung tài khoản, phiên đăng nhập và liên kết hồ sơ với tài khoản. Hồ sơ cũ có liên kết trống. Giao diện hiện tại sử dụng hồ sơ được tạo từ tài khoản.
+- `005_wallet_and_demo_profiles.sql` bổ sung địa chỉ ví, yêu cầu ký xác minh và phiên bản bộ hồ sơ mẫu. Các hồ sơ hiện có được giữ lại.
 - `003_sample_loan_funding.sql` bổ sung số dư và lịch sử khóa/hoàn vốn mô phỏng. Dữ liệu khoản vay hiện có được giữ nguyên.
