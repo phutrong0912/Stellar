@@ -4,13 +4,11 @@ export class RequestError extends Error {
   }
 }
 
-export async function request<T>(base: string, path: string, token?: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${base}/v1/sample-onboarding${path}`, {
+export async function fetchJson<T>(url: string, body?: object, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
+    credentials: 'include',
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
     signal,
   });
@@ -21,6 +19,10 @@ export async function request<T>(base: string, path: string, token?: string, bod
   return response.json() as Promise<T>;
 }
 
+export function request<T>(base: string, path: string, body?: object, signal?: AbortSignal): Promise<T> {
+  return fetchJson<T>(base + '/v1/sample-onboarding' + path, body, signal);
+}
+
 export function message(error: unknown): string {
-  return error instanceof RequestError ? error.message : 'Không kết nối được API hồ sơ mẫu. Hãy thử lại.';
+  return error instanceof RequestError ? error.message : 'Không kết nối được máy chủ. Hãy thử lại.';
 }

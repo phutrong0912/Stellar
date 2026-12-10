@@ -22,9 +22,30 @@ model Deployment {
 }
 
 // Local fixtures for the intake flow. They are independent of real KYC and scoring.
+model Account {
+  id           String           @id @default(uuid())
+  username     String           @unique
+  passwordHash String
+  role         String
+  createdAt    DateTime         @default(now())
+  sessions     AccountSession[]
+  intakeCase   SampleIntakeCase?
+}
+
+model AccountSession {
+  tokenHash String   @id
+  accountId String
+  expiresAt DateTime
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
 model SampleIntakeCase {
   id                      String                 @id @default(uuid())
   ownerTokenHash          String                 @unique
+  accountId               String?                @unique
+  account                 Account?               @relation(fields: [accountId], references: [id], onDelete: Restrict)
   applicantId             String
   name                    String
   segment                 String

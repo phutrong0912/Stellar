@@ -18,7 +18,7 @@ test('enforces request, reservation, full funding and refund rules by identity',
   await writeFile(file, '');
   const db = new PrismaClient({ datasourceUrl: 'file:' + file.replaceAll('\\', '/') });
   t.after(async () => { await db.$disconnect(); await rm(dir, { recursive: true, force: true }); });
-  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql']) {
+  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql', '004_accounts.sql']) {
     const sql = await readFile(new URL('../../../database/migrations/' + name, import.meta.url), 'utf8');
     for (const statement of sql.split(';').map((item) => item.trim()).filter(Boolean)) {
       await db.$executeRawUnsafe(statement);
@@ -44,7 +44,7 @@ test('enforces request, reservation, full funding and refund rules by identity',
   const lenderTwo = await seed('small-business');
   const unverified = await seed('independent-worker', 'DRAFT');
   const app = createApp({
-    config: parseConfig({}), sampleDb: db, sampleLoanClock: () => new Date(now),
+    config: parseConfig({}), sampleDb: db, legacySampleReviewerToken: randomBytes(32).toString('hex'), sampleLoanClock: () => new Date(now),
     checkDb: async () => ({ ok: true }), checkRpc: async () => ({ ok: true }),
   });
   const server = app.listen(0, '127.0.0.1');

@@ -25,3 +25,4 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 
 - Đã thử luồng mẫu với bản build Web, API và SQLite tạm qua hai phiên người dùng. Điểm tín nhiệm và hạn mức dùng các tình huống mẫu riêng. Nghiệm thu đầy đủ P06 cần luồng giao dịch trên Stellar Testnet theo bảng trên.
 - Trên Chromium, điều hướng hiển thị bốn cột ở 1440 px và hai cột ở 390 và 320 px. Trang không cuộn ngang ở các kích thước này và phím Tab hiển thị chỉ báo focus tại liên kết đầu tiên.
+- Đã thử đăng ký người vay và người cho vay, đăng nhập người duyệt, nộp và bổ sung chứng từ, xác minh và khôi phục hồ sơ sau khi đăng nhập lại. Kiểm tra tiếp từ đăng yêu cầu đến hoàn vốn qua ba phiên Chromium độc lập. API có kiểm thử riêng cho quyền truy cập và vòng đời phiên.

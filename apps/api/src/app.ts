@@ -7,12 +7,14 @@ import type {
 } from '@stellar-p2p/shared';
 import type { PrismaClient } from '@prisma/client';
 import { sampleOnboardingRouter } from './sampleOnboarding.js';
+import { accountRouter } from './accounts.js';
 import type { AppConfig } from './config.js';
 
 export interface AppDependencies {
   config: AppConfig;
   sampleDb?: PrismaClient;
   sampleLoanClock?: () => Date;
+  legacySampleReviewerToken?: string;
   checkDb: () => Promise<{ ok: boolean; error?: string }>;
   checkRpc: () => Promise<{
     ok: boolean;
@@ -39,7 +41,7 @@ function buildAllowedOrigins(webOrigin: string): string[] {
   return Array.from(origins);
 }
 
-export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock }: AppDependencies): Express {
+export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock, legacySampleReviewerToken }: AppDependencies): Express {
   const app = express();
   const allowedOrigins = buildAllowedOrigins(config.webOrigin);
 
@@ -92,7 +94,16 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
   });
 
   if (sampleDb) {
-    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, config.sampleReviewerToken, sampleLoanClock));
+    app.use(['/v1/auth', '/v1/sample-onboarding'], (req, res, next) => {
+      const origin = req.get('Origin');
+      if (req.method === 'POST' && origin && !allowedOrigins.includes(origin)) {
+        res.status(403).json({ message: 'Nguồn gửi yêu cầu không hợp lệ.' });
+        return;
+      }
+      next();
+    });
+    app.use('/v1/auth', accountRouter(sampleDb));
+    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken));
   }
 
   return app;

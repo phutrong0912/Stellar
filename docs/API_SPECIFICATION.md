@@ -32,7 +32,19 @@ Tiền tố `/v1`. Giao tiếp JSON UTF-8. UUID cho tài nguyên nội bộ, mã
 
 ## API hồ sơ mẫu cục bộ
 
-Tiền tố `/v1/sample-onboarding`. Các route này dùng danh mục giả lập và riêng với API KYC/chấm điểm thiết kế ở trên. Người nộp gửi mã ngẫu nhiên 32 byte dạng hex làm Bearer token, người duyệt dùng `SAMPLE_REVIEWER_TOKEN` do setup tạo.
+Tiền tố `/v1/sample-onboarding`. Các route sử dụng hồ sơ và chứng từ mô phỏng. Người vay chỉ quản lý hồ sơ gắn với tài khoản của mình. Hàng chờ và quyết định duyệt yêu cầu vai `REVIEWER`.
+
+## Tài khoản và phiên đăng nhập
+
+| Phương thức và đường dẫn | Quyền và kết quả |
+| --- | --- |
+| `POST /v1/auth/register` | Nhận `username`, `password`, `role` là `BORROWER` hoặc `LENDER`. Trả thông tin tài khoản và mở phiên. |
+| `POST /v1/auth/login` | Nhận `username`, `password`. Áp dụng cho cả ba vai. |
+| `GET /v1/auth/me` | Trả tài khoản của phiên hiện tại. |
+| `POST /v1/auth/logout` | Thu hồi phiên hiện tại và xóa cookie. |
+
+Người duyệt được cấp bằng lệnh nội bộ. Mật khẩu băm scrypt với salt riêng. Cookie phiên có HttpOnly và SameSite Strict, hết hạn sau 12 giờ. API kiểm tra phiên và vai từ SQLite ở mỗi thao tác, kiểm tra Origin trên yêu cầu ghi từ trình duyệt và giới hạn lượt thử đăng nhập và đăng ký.
+
 
 | Endpoint | Quyền và tác động |
 | --- | --- |
@@ -47,13 +59,15 @@ Cập nhật phiên bản, chứng từ và lịch sử trong cùng giao dịch.
 
 ## API đăng và giữ chỗ mẫu
 
+Người vay tạo, đăng, hủy và xem yêu cầu của mình. Người cho vay xem khoản đã đăng, giữ chỗ, khóa vốn và nhận hoàn về đúng số dư tài khoản. API trả 403 khi tài khoản đăng nhập sai vai.
+
 Tiền tố `/v1/sample-onboarding/loan-requests`. Yêu cầu Bearer token của hồ sơ mẫu đã xác minh.
 
 | Endpoint | Tác động |
 | --- | --- |
 | `GET /` | Liệt kê bản nháp và yêu cầu của phiên cùng danh sách đã đăng. Cập nhật trạng thái hết hạn theo đồng hồ API. |
 | `POST /` | Lưu bản nháp theo `clientRequestId`, mục đích, số tiền và kỳ hạn. API tính điều khoản từ dữ liệu Fintech mẫu. Dùng lại cùng mã cho cùng dữ liệu trả về bản nháp cũ. |
-| `POST /:id/publish` | Chủ bản nháp gửi `expectedVersion` và `confirmTerms: true`. Mở chờ cấp vốn 72 giờ. Mỗi định danh chỉ được có một yêu cầu đang mở hoặc giữ chỗ. |
+| `POST /:id/publish` | Chủ bản nháp gửi `expectedVersion` và `confirmTerms: true`. Mở chờ cấp vốn 72 giờ. Mỗi tài khoản người vay chỉ có một yêu cầu đang mở hoặc giữ chỗ. |
 | `POST /:id/reserve` | Người khác định danh gửi `expectedVersion`. Chỉ giữ được yêu cầu đang mở, trong tối đa 30 phút và trong hạn cấp vốn. Phiên lặp lại cùng yêu cầu không kéo dài thời hạn. |
 | `POST /:id/cancel` | Chủ yêu cầu gửi `expectedVersion`. Hủy bản nháp hoặc yêu cầu còn hạn và xóa giữ chỗ nếu có. |
 

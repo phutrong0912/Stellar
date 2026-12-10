@@ -4,6 +4,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { endpoint, fail } from './sampleRouteSupport.js';
 import { sampleLoanRequestsRouter } from './sampleLoanRequests.js';
+import { requireAccount } from './accounts.js';
 import {
   sampleApplicantIds,
   sampleDocumentIds,
@@ -13,6 +14,7 @@ import {
   type SampleCatalog,
   type SampleDecision,
   type SampleEventAction,
+  type PublicAccountRole,
 } from '@stellar-p2p/shared';
 
 const applicants: SampleCatalog['applicants'] = [
@@ -75,9 +77,9 @@ function serialize(record: StoredCase): SampleCase {
   };
 }
 
-export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string | null, now?: () => Date): Router {
+export function sampleOnboardingRouter(db: PrismaClient, now?: () => Date, legacyReviewerToken?: string): Router {
   const router = Router();
-  const reviewerHash = reviewerToken ? digest(reviewerToken) : null;
+  const reviewerHash = legacyReviewerToken ? digest(legacyReviewerToken) : null;
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
@@ -87,23 +89,56 @@ export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string |
     return reviewerHash !== null && timingSafeEqual(hash, reviewerHash);
   }
 
-  function borrowerHash(req: Request): string {
+  async function borrowerIdentity(req: Request) {
+    if (!reviewerHash) {
+      const account = await requireAccount(db, req, 'BORROWER');
+      return { accountId: account.id, ownerTokenHash: digest('account:' + account.id).toString('hex') };
+    }
     const hash = digest(bearer(req));
     if (isReviewer(hash)) fail(403, 'Dùng phiên người nộp để thao tác với hồ sơ.');
-    return hash.toString('hex');
+    return { accountId: null, ownerTokenHash: hash.toString('hex') };
   }
 
-  function requireReviewer(req: Request): void {
-    if (!reviewerHash) fail(503, 'Chưa cấu hình mã người duyệt mẫu.');
-    if (!isReviewer(digest(bearer(req)))) fail(403, 'Mã người duyệt không đúng.');
+  async function requireReviewer(req: Request) {
+    if (reviewerHash) {
+      if (!isReviewer(digest(bearer(req)))) fail(403, 'Mã người duyệt không đúng.');
+    } else {
+      await requireAccount(db, req, 'REVIEWER');
+    }
   }
 
   async function getOwned(req: Request): Promise<StoredCase> {
+    const { ownerTokenHash } = await borrowerIdentity(req);
     const record = await db.sampleIntakeCase.findUnique({
-      where: { ownerTokenHash: borrowerHash(req) },
+      where: { ownerTokenHash },
       include: caseInclude,
     });
     return record ?? fail(404, 'Chưa có hồ sơ mẫu cho phiên này.');
+  }
+
+  async function getLoanActor(req: Request, intent?: PublicAccountRole) {
+    if (reviewerHash) return getOwned(req);
+    const account = await requireAccount(db, req, ...(intent ? [intent] : ['BORROWER', 'LENDER'] as const));
+    const loanRole = account.role as PublicAccountRole;
+    if (loanRole === 'BORROWER') {
+      const record = await db.sampleIntakeCase.findUnique({ where: { accountId: account.id } });
+      if (!record) return fail(403, 'Cần hồ sơ mẫu đã xác minh.');
+      return { ...record, loanRole };
+    }
+    // The lending engine keeps a case foreign key for reservation and funding ownership.
+    const record = await db.sampleIntakeCase.upsert({
+      where: { accountId: account.id },
+      update: {},
+      create: {
+        accountId: account.id,
+        ownerTokenHash: digest('account:' + account.id).toString('hex'),
+        applicantId: 'lender:' + account.id,
+        name: account.username,
+        segment: 'Người cho vay',
+        status: 'LENDER_ACCOUNT',
+      },
+    });
+    return { ...record, loanRole };
   }
 
   async function changeCase(
@@ -133,14 +168,14 @@ export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string |
     if (record.version !== expected) fail(409, 'Hồ sơ đã thay đổi. Hãy tải lại trước khi tiếp tục.');
   }
 
-  router.use('/loan-requests', sampleLoanRequestsRouter(db, getOwned, now));
+  router.use('/loan-requests', sampleLoanRequestsRouter(db, getLoanActor, now));
 
   router.get('/catalog', (_req, res) => {
-    res.json({ applicants, documents, reviewEnabled: reviewerHash !== null } satisfies SampleCatalog);
+    res.json({ applicants, documents, reviewEnabled: true } satisfies SampleCatalog);
   });
 
   router.post('/case', endpoint(async (req, res) => {
-    const ownerTokenHash = borrowerHash(req);
+    const { ownerTokenHash, accountId } = await borrowerIdentity(req);
     const { applicantId } = z.object({ applicantId: z.enum(sampleApplicantIds) }).strict().parse(req.body);
     const applicant = applicants.find((item) => item.id === applicantId)!;
     const record = await db.sampleIntakeCase.upsert({
@@ -151,6 +186,7 @@ export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string |
         name: applicant.name,
         segment: applicant.segment,
         ownerTokenHash,
+        accountId,
         events: { create: { version: 1, actor: 'BORROWER', action: 'CREATED' } },
       },
       include: caseInclude,
@@ -215,10 +251,15 @@ export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string |
     }, { actor: 'BORROWER', action: 'SUBMITTED' })));
   }));
 
+  const reviewableCases: Prisma.SampleIntakeCaseWhereInput = {
+    status: { notIn: ['DRAFT', 'LENDER_ACCOUNT'] },
+    accountId: reviewerHash ? null : { not: null },
+  };
+
   router.get('/review/cases', endpoint(async (req, res) => {
-    requireReviewer(req);
+    await requireReviewer(req);
     const records = await db.sampleIntakeCase.findMany({
-      where: { status: { not: 'DRAFT' } },
+      where: reviewableCases,
       orderBy: { updatedAt: 'desc' },
       select: { id: true, name: true, segment: true, status: true, version: true, updatedAt: true },
     });
@@ -226,10 +267,10 @@ export function sampleOnboardingRouter(db: PrismaClient, reviewerToken: string |
   }));
 
   async function getReviewCase(req: Request): Promise<StoredCase> {
-    requireReviewer(req);
+    await requireReviewer(req);
     const id = z.string().uuid().parse(req.params['id']);
     const record = await db.sampleIntakeCase.findFirst({
-      where: { id, status: { not: 'DRAFT' } },
+      where: { id, ...reviewableCases },
       include: caseInclude,
     });
     return record ?? fail(404, 'Không tìm thấy hồ sơ đã gửi duyệt.');

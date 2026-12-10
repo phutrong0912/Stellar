@@ -30,3 +30,5 @@ Kiểm thử đăng/giữ chỗ bằng SQLite và đồng hồ điều khiển. 
 Kiểm thử khóa/hoàn vốn mẫu dùng đồng hồ điều khiển và SQLite. Kiểm tra giới hạn giữ chỗ, sai người hoặc sai số tiền, thiếu số dư, lặp yêu cầu, hạn 24 giờ từ lúc khóa độc lập với hạn 72 giờ, hủy khi đã khóa, duy nhất một lần hoàn về đúng định danh và giới hạn khoản mở được giải phóng sau hoàn.
 
 Cập nhật bằng chứng kiểm thử vào [TASKS.md](../TASKS.md) và [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) sau mỗi pha.
+
+Kiểm thử tài khoản mô phỏng trên SQLite với [accounts.test.ts](../apps/api/test/accounts.test.ts). Bao gồm đăng ký hai vai công khai, từ chối tự cấp vai người duyệt, đăng nhập bằng tài khoản được cấp, phiên hết hạn và đăng xuất, chặn thao tác sai vai và phục hồi đúng hồ sơ sau khi đăng nhập lại. Ca đầu cuối đi từ nộp hồ sơ tới hoàn toàn bộ vốn mẫu.

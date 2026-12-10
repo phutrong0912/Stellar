@@ -21,16 +21,17 @@ test('persists the sample application through review, supplementation and a fina
   const dbUrl = 'file:' + dbPath.replaceAll('\\', '/');
   const db = new PrismaClient({ datasourceUrl: dbUrl });
   t.after(async () => { await db.$disconnect(); await rm(dir, { recursive: true, force: true }); });
-  const migration = await readFile(new URL('../../../database/migrations/001_sample_intake.sql', import.meta.url), 'utf8');
-  for (const statement of migration.split(';').map((entry) => entry.trim()).filter(Boolean)) {
-    // Repository-owned migration SQL. No application input is interpolated here.
-    await db.$executeRawUnsafe(statement);
+  for (const name of ['001_sample_intake.sql', '004_accounts.sql']) {
+    const migration = await readFile(new URL('../../../database/migrations/' + name, import.meta.url), 'utf8');
+    for (const statement of migration.split(';').map((entry) => entry.trim()).filter(Boolean)) {
+      await db.$executeRawUnsafe(statement);
+    }
   }
   const borrower = token();
   const reviewer = token();
   const outsider = token();
   const app = createApp({
-    config: parseConfig({ SAMPLE_REVIEWER_TOKEN: reviewer }),
+    config: parseConfig({}), legacySampleReviewerToken: reviewer,
     checkDb: async () => ({ ok: true }),
     checkRpc: async () => ({ ok: true }),
     sampleDb: db,

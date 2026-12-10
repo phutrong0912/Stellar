@@ -29,7 +29,7 @@ Mục tiêu là cấp thêm cơ sở đánh giá cho sinh viên, người trẻ 
 
 ## Hồ sơ và duyệt chứng từ mẫu
 
-Triển khai trước phần tiếp nhận và duyệt theo D08 và D10 với dữ liệu giả lập có sẵn, khi chính sách tín nhiệm còn chờ Fintech. Các nhóm hồ sơ mẫu phục vụ kiểm thử luồng. Danh mục chứng từ mẫu không đặt điều kiện đủ để xét vay. Phiên người nộp dùng mã ngẫu nhiên giữ trong trình duyệt và API lưu mã băm. Người duyệt cục bộ dùng mã riêng. Xác minh ở đây là quyết định mô phỏng, tách khỏi KYC thật và xác thực chứng từ bên thứ ba.
+Triển khai trước phần tiếp nhận và duyệt theo D08 và D10 với dữ liệu giả lập có sẵn, khi chính sách tín nhiệm còn chờ Fintech. Các nhóm hồ sơ mẫu phục vụ kiểm thử luồng. Danh mục chứng từ mẫu không đặt điều kiện đủ để xét vay. Người vay và người cho vay tự đăng ký tài khoản bằng tên đăng nhập và mật khẩu. Nhóm dự án cấp tài khoản người duyệt qua lệnh nội bộ. Hồ sơ và số dư mẫu thuộc tài khoản. Các hồ sơ cũ giữ nguyên trong cơ sở dữ liệu và cần tạo lại qua tài khoản để dùng giao diện mới. Xác minh ở đây là quyết định mô phỏng, tách khỏi KYC thật và xác thực chứng từ bên thứ ba.
 
 Sau khi có yêu cầu bổ sung, người nộp phải thêm ít nhất một chứng từ trước khi gửi lại. Nếu nộp lại một loại chứng từ, hệ thống giữ bản trước để tra lịch sử và đánh dấu đã được thay thế.
 

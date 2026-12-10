@@ -21,15 +21,9 @@ const borrowerHints = {
   DRAFT: 'Thêm ít nhất một chứng từ mẫu rồi gửi hồ sơ để duyệt.',
   SUBMITTED: 'Sau khi người duyệt lưu kết quả, chọn Tải lại hồ sơ để xem kết quả.',
   NEEDS_INFO: 'Thêm chứng từ theo yêu cầu rồi gửi lại hồ sơ.',
-  VERIFIED: 'Bạn có thể mở phần Yêu cầu vay và cấp vốn để tiếp tục.',
+  VERIFIED: 'Bạn có thể mở phần Yêu cầu vay để tiếp tục.',
   REJECTED: 'Mở lịch sử xử lý để xem kết quả duyệt.',
 };
-
-type LoanSessionProps = { onVerifiedSession: (token: string | null) => void };
-
-function browserToken(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 function CaseDetails({ record }: { record: SampleCase }) {
   const lastRequest = record.history.filter((event) => event.action === 'REQUEST_INFO').at(-1);
@@ -71,20 +65,21 @@ function CaseDetails({ record }: { record: SampleCase }) {
   );
 }
 
-function Borrower({ apiBase, catalog, onVerifiedSession }: { apiBase: string; catalog: SampleCatalog } & LoanSessionProps) {
-  const storageKey = `stellar.sample-intake.${apiBase}`;
-  const [token, setToken] = useState(() => localStorage.getItem(storageKey) ?? '');
+function Borrower({ apiBase, catalog, onVerified }: {
+  apiBase: string;
+  catalog: SampleCatalog;
+  onVerified: (verified: boolean) => void;
+}) {
   const [record, setRecord] = useState<SampleCase | null>(null);
   const [applicant, setApplicant] = useState<SampleApplicantId>('salary-worker');
   const [template, setTemplate] = useState<SampleDocumentId>('bank-statement');
-  const [loading, setLoading] = useState(Boolean(token));
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!token) return;
     const controller = new AbortController();
-    request<SampleCase>(apiBase, '/case', token, undefined, controller.signal)
+    request<SampleCase>(apiBase, '/case', undefined, controller.signal)
       .then(setRecord)
       .catch((err: unknown) => {
         if (!controller.signal.aborted && !(err instanceof RequestError && err.status === 404)) {
@@ -95,25 +90,19 @@ function Borrower({ apiBase, catalog, onVerifiedSession }: { apiBase: string; ca
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [apiBase, token]);
+  }, [apiBase]);
 
-  const verifiedToken = record?.status === 'VERIFIED' ? token : null;
+  const verified = record?.status === 'VERIFIED';
   useEffect(() => {
-    onVerifiedSession(verifiedToken);
-  }, [verifiedToken, onVerifiedSession]);
+    onVerified(verified);
+  }, [verified, onVerified]);
 
   async function create() {
     setBusy(true);
     setError('');
     try {
-      const credential = token || browserToken();
-      // Keep the credential before calling the API so a retry can recover a saved draft.
-      localStorage.setItem(storageKey, credential);
-      const saved = await request<SampleCase>(apiBase, '/case', credential, { applicantId: applicant });
-      setToken(credential);
-      setRecord(saved);
+      setRecord(await request<SampleCase>(apiBase, '/case', { applicantId: applicant }));
     } catch (err) {
-      setToken(localStorage.getItem(storageKey) ?? '');
       setError(message(err));
     } finally {
       setBusy(false);
@@ -124,7 +113,7 @@ function Borrower({ apiBase, catalog, onVerifiedSession }: { apiBase: string; ca
     setBusy(true);
     setError('');
     try {
-      setRecord(await request<SampleCase>(apiBase, path, token, body));
+      setRecord(await request<SampleCase>(apiBase, path, body));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -148,7 +137,7 @@ function Borrower({ apiBase, catalog, onVerifiedSession }: { apiBase: string; ca
           <CaseDetails record={record} />
           <p className="next-action" role="status">{borrowerHints[record.status]}</p>
           <div className="sample-case">
-            {record.status === 'VERIFIED' && <a className="action-link" href="#yeu-cau-vay">Mở yêu cầu vay và cấp vốn</a>}
+            {record.status === 'VERIFIED' && <a className="action-link" href="#yeu-cau-vay">Mở yêu cầu vay</a>}
             {editable && selectedTemplate && (
               <form onSubmit={(event) => {
                 event.preventDefault();
@@ -191,8 +180,6 @@ function Borrower({ apiBase, catalog, onVerifiedSession }: { apiBase: string; ca
 }
 
 function Reviewer({ apiBase }: { apiBase: string }) {
-  const [credential, setCredential] = useState('');
-  const [token, setToken] = useState('');
   const [queue, setQueue] = useState<SampleCaseSummary[]>([]);
   const [record, setRecord] = useState<SampleCase | null>(null);
   const [decision, setDecision] = useState<SampleDecision>('REQUEST_INFO');
@@ -200,12 +187,17 @@ function Reviewer({ apiBase }: { apiBase: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function refresh(key: string) {
-    const records = await request<SampleCaseSummary[]>(apiBase, '/review/cases', key);
-    setQueue(records);
-    setToken(key);
-    setCredential('');
+  async function refresh() {
+    setQueue(await request<SampleCaseSummary[]>(apiBase, '/review/cases'));
   }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    request<SampleCaseSummary[]>(apiBase, '/review/cases', undefined, controller.signal)
+      .then(setQueue)
+      .catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); });
+    return () => controller.abort();
+  }, [apiBase]);
 
   async function act(action: () => Promise<void>) {
     setError('');
@@ -220,7 +212,7 @@ function Reviewer({ apiBase }: { apiBase: string }) {
   }
 
   async function openCase(id: string) {
-    setRecord(await request<SampleCase>(apiBase, `/review/cases/${id}`, token));
+    setRecord(await request<SampleCase>(apiBase, `/review/cases/${id}`));
     setNote('');
     setDecision('REQUEST_INFO');
   }
@@ -228,97 +220,87 @@ function Reviewer({ apiBase }: { apiBase: string }) {
   return (
     <>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
-      {!token ? (
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          void act(() => refresh(credential.trim()));
-        }}>
-          <label>Mã người duyệt mẫu
-            <input type="password" value={credential} onChange={(event) => setCredential(event.target.value)} required />
-          </label>
-          <button type="submit" disabled={busy}>Mở danh sách hồ sơ</button>
-        </form>
-      ) : (
-        <div className="sample-case">
-          <button type="button" disabled={busy} onClick={() => void act(async () => {
-            await refresh(token);
-            if (record) await openCase(record.id);
-          })}>Tải lại danh sách</button>
-          {queue.length === 0 && <p>Chưa có hồ sơ đã gửi.</p>}
-          {queue.map((item) => (
-            <button key={item.id} type="button" disabled={busy} onClick={() => void act(() => openCase(item.id))}>
-              {item.name} · {labels[item.status]} · {item.id.slice(0, 8)}
-            </button>
-          ))}
-          {record && <CaseDetails record={record} />}
-          {record?.status === 'SUBMITTED' && (
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              void act(async () => {
-                const updated = await request<SampleCase>(
-                  apiBase, `/review/cases/${record.id}/decisions`, token,
-                  { decision, note, expectedVersion: record.version },
-                );
-                setRecord(updated);
-                setNote('');
-                await refresh(token);
-              });
-            }}>
-              <label>Kết quả duyệt
-                <select value={decision} onChange={(event) => setDecision(event.target.value as SampleDecision)}>
-                  <option value="REQUEST_INFO">Yêu cầu bổ sung</option>
-                  <option value="VERIFY">Xác minh hồ sơ và chứng từ</option>
-                  <option value="REJECT">Đánh dấu hồ sơ không hợp lệ</option>
-                </select>
-              </label>
-              <label>{decision === 'VERIFY' ? 'Ghi chú (nếu có)' : 'Lý do hoặc chứng từ cần bổ sung'}
-                <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={3}
-                  required={decision !== 'VERIFY'} />
-              </label>
-              <button type="submit" disabled={busy || (decision !== 'VERIFY' && !note.trim())}>Lưu kết quả duyệt</button>
-            </form>
-          )}
-        </div>
-      )}
+      <div className="sample-case">
+        <button type="button" disabled={busy} onClick={() => void act(async () => {
+          await refresh();
+          if (record) await openCase(record.id);
+        })}>Tải lại danh sách</button>
+        {queue.length === 0 && <p>Chưa có hồ sơ đã gửi.</p>}
+        {queue.map((item) => (
+          <button key={item.id} type="button" disabled={busy} onClick={() => void act(() => openCase(item.id))}>
+            {item.name} · {labels[item.status]} · {item.id.slice(0, 8)}
+          </button>
+        ))}
+        {record && <CaseDetails record={record} />}
+        {record?.status === 'SUBMITTED' && (
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            void act(async () => {
+              const updated = await request<SampleCase>(
+                apiBase, `/review/cases/${record.id}/decisions`,
+                { decision, note, expectedVersion: record.version },
+              );
+              setRecord(updated);
+              setNote('');
+              await refresh();
+            });
+          }}>
+            <label>Kết quả duyệt
+              <select value={decision} onChange={(event) => setDecision(event.target.value as SampleDecision)}>
+                <option value="REQUEST_INFO">Yêu cầu bổ sung</option>
+                <option value="VERIFY">Xác minh hồ sơ và chứng từ</option>
+                <option value="REJECT">Đánh dấu hồ sơ không hợp lệ</option>
+              </select>
+            </label>
+            <label>{decision === 'VERIFY' ? 'Ghi chú (nếu có)' : 'Lý do hoặc chứng từ cần bổ sung'}
+              <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={3}
+                required={decision !== 'VERIFY'} />
+            </label>
+            <button type="submit" disabled={busy || (decision !== 'VERIFY' && !note.trim())}>Lưu kết quả duyệt</button>
+          </form>
+        )}
+      </div>
     </>
   );
 }
 
-export function SampleOnboarding({ apiBase, onVerifiedSession }: { apiBase: string } & LoanSessionProps) {
+export function SampleOnboarding({ apiBase, role, onVerified }: {
+  apiBase: string;
+  role: 'BORROWER' | 'REVIEWER';
+  onVerified: (verified: boolean) => void;
+}) {
   const [catalog, setCatalog] = useState<SampleCatalog | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (role !== 'BORROWER') return;
     const controller = new AbortController();
-    request<SampleCatalog>(apiBase, '/catalog', undefined, undefined, controller.signal)
+    request<SampleCatalog>(apiBase, '/catalog', undefined, controller.signal)
       .then(setCatalog)
       .catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); });
     return () => controller.abort();
-  }, [apiBase, attempt]);
+  }, [apiBase, attempt, role]);
 
   return (
     <section className="card sample-intake" id="ho-so" tabIndex={-1} aria-labelledby="sample-title">
-      <h2 id="sample-title">Hồ sơ và chứng từ</h2>
-      <p>Tạo hồ sơ từ dữ liệu có sẵn, thêm chứng từ rồi gửi để xác minh.</p>
-      {error && (
-        <p role="alert" className="pill pill-err">{error}{' '}
-          <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1); }}>Thử lại</button>
-        </p>
-      )}
-      {!catalog && !error && <p>Đang tải mẫu hồ sơ…</p>}
-      {catalog && (
-        <div className="grid">
-          <section className="card">
-            <h3>Người vay</h3>
-            <Borrower apiBase={apiBase} catalog={catalog} onVerifiedSession={onVerifiedSession} />
-          </section>
-          <section className="card">
-            <h3>Người duyệt hồ sơ</h3>
-            {catalog.reviewEnabled
-              ? <Reviewer apiBase={apiBase} />
-              : <p>Chưa có mã người duyệt. Chạy npm run setup rồi khởi động lại API.</p>}
-          </section>
-        </div>
+      {role === 'REVIEWER' ? (
+        <>
+          <h2 id="sample-title">Hàng chờ duyệt hồ sơ</h2>
+          <p>Mở hồ sơ đã gửi để xem chứng từ và lưu kết quả duyệt.</p>
+          <Reviewer apiBase={apiBase} />
+        </>
+      ) : (
+        <>
+          <h2 id="sample-title">Hồ sơ và chứng từ</h2>
+          <p>Tạo hồ sơ từ dữ liệu có sẵn, thêm chứng từ rồi gửi để xác minh.</p>
+          {error && (
+            <p role="alert" className="pill pill-err">{error}{' '}
+              <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1); }}>Thử lại</button>
+            </p>
+          )}
+          {!catalog && !error && <p>Đang tải mẫu hồ sơ…</p>}
+          {catalog && <Borrower apiBase={apiBase} catalog={catalog} onVerified={onVerified} />}
+        </>
       )}
     </section>
   );

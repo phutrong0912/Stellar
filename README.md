@@ -40,24 +40,17 @@ Mở mục **Hạn mức và lịch trả góp**. Ca mặc định lấy số li
 
 Hạn mức và số tiền vay trên màn hình được làm tròn xuống hàng nghìn tVND. Gốc và lãi từng kỳ vẫn tính đến 1 tVND. Chọn **Điểm tín nhiệm** để xem bảng điểm và các ca quá hạn, trả bù, chưa từng vay hoặc còn thiếu tỷ lệ xác minh nguồn thu. Hạng nhập trong mô phỏng hạn mức tách khỏi hồ sơ vay và giao dịch Stellar.
 
-### Đăng yêu cầu vay và giữ chỗ mẫu
+### Chạy thử với ba vai
 
-Từ hai hồ sơ đã xác minh với định danh mẫu khác nhau, mở mục **Yêu cầu vay và cấp vốn**. Dùng An hoặc Bình, lưu bản nháp, kiểm tra điều khoản, đánh dấu đồng ý và đăng. Từ hồ sơ còn lại, tải danh sách rồi bấm **Giữ chỗ**. Mỗi định danh chỉ có một yêu cầu đã đăng. Hạn cấp vốn là 72 giờ, thời hạn giữ chỗ là tối đa 30 phút và không vượt hạn cấp vốn. Khi giữ chỗ hết hạn, khoản vay có thể quay lại danh sách chờ cấp vốn.
+Sau `npm run setup`, chạy `npm run auth:create-reviewer -- demo-reviewer` để cấp tài khoản người duyệt. Lệnh in mật khẩu sinh ngẫu nhiên. Khởi động Web và API bằng `npm run dev`.
 
-Đây là luồng giả lập có lưu trạng thái SQLite. An và Bình dùng kết quả xác minh nguồn thu 100% được cung cấp trong ca Fintech. Hồ sơ chưa có tỷ lệ đó không thể đăng. Xác nhận bằng phiên mẫu thay cho ký ví trong luồng này. Sau khi giữ chỗ, người cho vay có thể xác nhận điều khoản và bấm **Khóa đủ vốn mẫu**. Mỗi định danh có số dư mô phỏng ban đầu 10 triệu tVND. Người vay có thể hủy để yêu cầu hoàn vốn. Hết 24 giờ kể từ lúc khóa, tải lại để thấy yêu cầu chờ hoàn. Người đã khóa vốn bấm **Nhận hoàn vốn mẫu** để nhận lại toàn bộ số tiền. Bước này chỉ dùng SQLite, chưa giải ngân hoặc chuyển tài sản trên Stellar.
+1. **Người vay** đăng ký, chọn vai Người vay, tạo hồ sơ An mẫu, thêm chứng từ rồi gửi duyệt.
+2. **Người duyệt** dùng tài khoản đã cấp ở một cửa sổ riêng. Vào hàng chờ, yêu cầu bổ sung kèm lý do hoặc xác minh hồ sơ.
+3. **Người vay** tải lại hồ sơ, thực hiện bổ sung nếu có. Khi hồ sơ đã xác minh, mở **Yêu cầu vay**, lưu bản nháp, xác nhận điều khoản và đăng.
+4. **Người cho vay** đăng ký vai Người cho vay trong hồ sơ trình duyệt khác. Mở **Cấp vốn mẫu**, giữ chỗ, xác nhận điều khoản và khóa đủ vốn.
+5. **Người vay** tải lại yêu cầu và chọn **Hủy và yêu cầu hoàn vốn**. **Người cho vay** tải lại danh sách rồi chọn **Nhận hoàn vốn mẫu**.
 
-### Hồ sơ và duyệt chứng từ mẫu
-
-Chạy lại `npm run setup` để bổ sung các bảng SQLite và tạo `SAMPLE_REVIEWER_TOKEN` trong tệp `.env` cục bộ. Khởi động lại Web/API, mở mục **Hồ sơ và chứng từ** rồi thử theo thứ tự:
-
-1. Chọn người nộp giả lập, thêm chứng từ có sẵn và gửi duyệt. Trình duyệt giữ quyền truy cập hồ sơ để tải lại sau.
-2. Ở ô người duyệt, nhập giá trị `SAMPLE_REVIEWER_TOKEN` từ `.env`, chọn hồ sơ đã gửi và chọn **Yêu cầu bổ sung** kèm lý do.
-3. Ở ô người nộp, bấm **Tải lại hồ sơ**, thêm chứng từ mẫu hoặc nộp lại một mẫu cũ, rồi gửi lại.
-4. Ở ô người duyệt, tải lại danh sách và xác minh hoặc đánh dấu hồ sơ không hợp lệ. Hai bên có thể xem lịch sử sau khi tải lại.
-
-Chỉ sử dụng dữ liệu giả lập. Chứng từ có sẵn là bản ghi mẫu, gồm loại, nguồn và kỳ, lưu trong SQLite. Ghi chú cũng chỉ dùng thông tin giả lập. Hồ sơ này không cấp điểm hoặc hạn mức.
-
----
+Mỗi người cho vay bắt đầu với 10 triệu tVND. Yêu cầu chờ vốn tối đa 72 giờ, giữ chỗ tối đa 30 phút trong thời hạn cấp vốn và chuyển sang chờ hoàn nếu quá 24 giờ sau khi khóa. Tiền mẫu và chứng từ mẫu lưu trong SQLite. Hạn mức vẫn dùng dữ liệu Fintech của ca mẫu. Giải ngân trên Stellar và xác minh chứng từ thật thuộc các pha sau.
 
 ## 2. Bản đồ dự án (Dành cho cả nhóm Fintech và IT)
 

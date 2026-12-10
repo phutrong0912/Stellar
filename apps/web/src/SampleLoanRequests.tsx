@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { sampleLoanPurposes, type SampleLoanOverview, type SampleLoanPurpose, type SampleLoanRequest } from '@stellar-p2p/shared';
+import { sampleLoanPurposes, type PublicAccountRole, type SampleLoanOverview, type SampleLoanPurpose, type SampleLoanRequest } from '@stellar-p2p/shared';
 import { message, request } from './sampleApi.js';
 
 const route = '/loan-requests';
@@ -40,7 +40,7 @@ function Details({ item }: { item: SampleLoanRequest }) {
   );
 }
 
-export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token: string }) {
+export function SampleLoanRequests({ apiBase, role }: { apiBase: string; role: PublicAccountRole }) {
   const [overview, setOverview] = useState<SampleLoanOverview>();
   const [amount, setAmount] = useState('3000000');
   const [term, setTerm] = useState('3');
@@ -52,17 +52,17 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
 
   useEffect(() => {
     const controller = new AbortController();
-    request<SampleLoanOverview>(apiBase, route, token, undefined, controller.signal)
+    request<SampleLoanOverview>(apiBase, route, undefined, controller.signal)
       .then(setOverview).catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); });
     return () => controller.abort();
-  }, [apiBase, token]);
+  }, [apiBase]);
 
   async function act(action?: { path: string; body: object }) {
     setBusy(true);
     setError('');
     try {
-      if (action) await request<SampleLoanRequest>(apiBase, action.path, token, action.body);
-      setOverview(await request<SampleLoanOverview>(apiBase, route, token));
+      if (action) await request<SampleLoanRequest>(apiBase, action.path, action.body);
+      setOverview(await request<SampleLoanOverview>(apiBase, route));
     } catch (err) {
       setError(message(err));
     } finally {
@@ -82,8 +82,8 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
     setBusy(true);
     setError('');
     try {
-      await request<SampleLoanRequest>(apiBase, route, token, { ...fields, clientRequestId: pendingDraft.current.id });
-      setOverview(await request<SampleLoanOverview>(apiBase, route, token));
+      await request<SampleLoanRequest>(apiBase, route, { ...fields, clientRequestId: pendingDraft.current.id });
+      setOverview(await request<SampleLoanOverview>(apiBase, route));
       pendingDraft.current = null;
     } catch (err) {
       setError(message(err));
@@ -94,14 +94,14 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
 
   return (
     <section className="sample-loans" aria-label="Yêu cầu vay mẫu">
-      <p>Để thử cấp vốn cho một hồ sơ khác, mở một cửa sổ ẩn danh hoặc hồ sơ trình duyệt khác và dùng người vay mẫu khác. Các thời hạn hiển thị theo giờ Việt Nam.</p>
+      <p>Các thời hạn hiển thị theo giờ Việt Nam.</p>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
       <div className="loan-toolbar">
-        {overview && <p role="status">Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
+        {role === 'LENDER' && overview && <p role="status">Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
         <button className="secondary" type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
       </div>
       {!overview && !error && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
-      {overview && <h3>Người vay · Yêu cầu của bạn</h3>}
+      {role === 'BORROWER' && overview && <h3>Yêu cầu của bạn</h3>}
       {overview?.canPublish ? (
         <form className="loan-draft-form" onSubmit={(event) => { event.preventDefault(); void createDraft(); }}>
           <label>Số tiền vay mẫu (tVND)<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
@@ -117,7 +117,7 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
           </label>
           <button type="submit" disabled={busy}>Lưu bản nháp</button>
         </form>
-      ) : overview && <p>Hồ sơ này chưa có chứng nhận mẫu còn hạn để đăng vay.</p>}
+      ) : role === 'BORROWER' && overview && <p>Hồ sơ này chưa có chứng nhận mẫu còn hạn để đăng vay.</p>}
       {overview?.mine.map((item) => (
         <article key={item.id} className="note">
           <Details item={item} />
@@ -141,8 +141,8 @@ export function SampleLoanRequests({ apiBase, token }: { apiBase: string; token:
           )}
         </article>
       ))}
-      {overview && <h3>Người cấp vốn · Yêu cầu đã đăng</h3>}
-      {overview?.marketplace.length === 0 && <p>Chưa có yêu cầu nào.</p>}
+      {role === 'LENDER' && overview && <h3>Yêu cầu đã đăng</h3>}
+      {role === 'LENDER' && overview?.marketplace.length === 0 && <p>Chưa có yêu cầu nào.</p>}
       {overview?.marketplace.map((item) => (
         <article key={item.id} className="note">
           <p>{item.borrower}</p>

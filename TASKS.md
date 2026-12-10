@@ -43,6 +43,11 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Trang demo có điều hướng đến hồ sơ, điểm tín nhiệm, hạn mức và yêu cầu vay. Mục cấp vốn mở sau xác minh hồ sơ mẫu. Mỗi trạng thái hồ sơ có hướng dẫn thao tác tiếp theo.
 - Kiểm tra bản build với API và SQLite tạm qua hai phiên, từ nộp hồ sơ, bổ sung chứng từ, xác minh đến đăng vay, giữ chỗ, khóa và hoàn vốn mẫu. Kiểm tra bố cục Chromium ở 320, 390 và 1440 px và chỉ báo focus khi dùng Tab. Xem [lộ trình](docs/IMPLEMENTATION_PLAN.md) để phân biệt phạm vi nghiệm thu của P06.
 
+## Tài khoản và quyền trên luồng mẫu
+
+- Người vay và người cho vay tự đăng ký. Người duyệt được cấp bằng lệnh nội bộ. Hồ sơ, yêu cầu vay và số dư mô phỏng thuộc tài khoản. API kiểm tra vai và quyền sở hữu ở các thao tác.
+- Kiểm thử tích hợp chạy với SQLite mới và kiểm tra từ chối khi thiếu phiên, sai vai, phiên đã thu hồi hoặc hết hạn. Chromium đã chạy qua ba tài khoản, bổ sung chứng từ, xác minh, đăng nhập lại, giữ chỗ, khóa và hoàn vốn.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.

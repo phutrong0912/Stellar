@@ -5,11 +5,18 @@ import {
   assessTestCredit, quoteTestLoan, sampleSalary, sampleFreelance, sampleLoanPurposes,
   SAMPLE_FUNDING_WINDOW_MS, SAMPLE_RESERVATION_WINDOW_MS,
   SAMPLE_CONFIRMATION_WINDOW_MS, SAMPLE_WALLET_OPENING_BALANCE,
-  type SampleLoanOverview, type SampleLoanRequest, type SampleLoanStatus, type SampleLoanPurpose,
+  type PublicAccountRole, type SampleLoanOverview, type SampleLoanRequest, type SampleLoanStatus, type SampleLoanPurpose,
 } from '@stellar-p2p/shared';
 import { endpoint, fail } from './sampleRouteSupport.js';
 
-type Actor = { id: string; applicantId: string; status: string; updatedAt: Date };
+type Actor = {
+  id: string;
+  accountId: string | null;
+  applicantId: string;
+  status: string;
+  updatedAt: Date;
+  loanRole?: PublicAccountRole;
+};
 const draftInput = z.object({
   clientRequestId: z.string().uuid(),
   purpose: z.enum(sampleLoanPurposes),
@@ -18,7 +25,7 @@ const draftInput = z.object({
 }).strict();
 const versionInput = z.object({ expectedVersion: z.number().int().positive() });
 const includeDetails = {
-  borrower: { select: { name: true, applicantId: true } },
+  borrower: { select: { name: true, applicantId: true, accountId: true } },
   funding: true,
 } as const;
 type StoredRequest = Prisma.SampleLoanRequestGetPayload<{ include: typeof includeDetails }>;
@@ -57,6 +64,10 @@ function validateTerms(actor: Actor, input: DraftTerms, now: Date): number {
   return quote.annualRateBps;
 }
 
+function sameIdentity(record: StoredRequest, actor: Actor): boolean {
+  return actor.accountId ? record.borrowerCaseId === actor.id : record.borrower.applicantId === actor.applicantId;
+}
+
 function serialize(record: StoredRequest, actor: Actor): SampleLoanRequest {
   return {
     id: record.id, version: record.version, borrower: record.borrower.name,
@@ -71,7 +82,7 @@ function serialize(record: StoredRequest, actor: Actor): SampleLoanRequest {
       refundedAt: record.funding.refundedAt?.toISOString() ?? null,
     } : null,
     isMine: record.borrowerCaseId === actor.id,
-    belongsToMyIdentity: record.borrower.applicantId === actor.applicantId,
+    belongsToMyIdentity: sameIdentity(record, actor),
     isReservedByMe: record.reservedByCaseId === actor.id,
   };
 }
@@ -98,12 +109,12 @@ function uniqueConflict(error: unknown): boolean {
 }
 
 export function sampleLoanRequestsRouter(
-  db: PrismaClient, getOwned: (req: Request) => Promise<Actor>, clock = () => new Date(),
+  db: PrismaClient, getActor: (req: Request, intent?: PublicAccountRole) => Promise<Actor>, clock = () => new Date(),
 ): Router {
   const router = Router();
-  async function verifiedActor(req: Request): Promise<Actor> {
-    const actor = await getOwned(req);
-    if (actor.status !== 'VERIFIED') fail(403, 'Cần hồ sơ mẫu đã xác minh.');
+  async function verifiedActor(req: Request, intent?: PublicAccountRole): Promise<Actor> {
+    const actor = await getActor(req, intent);
+    if (actor.loanRole !== 'LENDER' && actor.status !== 'VERIFIED') fail(403, 'Cần hồ sơ mẫu đã xác minh.');
     return actor;
   }
 
@@ -122,33 +133,38 @@ export function sampleLoanRequestsRouter(
     const actor = await verifiedActor(req);
     const data = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
+      const canBorrow = actor.loanRole !== 'LENDER';
+      const canLend = actor.loanRole !== 'BORROWER';
       const [mine, marketplace, lending, wallet] = await Promise.all([
-        tx.sampleLoanRequest.findMany({
+        canBorrow ? tx.sampleLoanRequest.findMany({
           where: { borrowerCaseId: actor.id }, include: includeDetails, orderBy: { createdAt: 'desc' },
-        }),
-        tx.sampleLoanRequest.findMany({
-          where: { status: { in: ['OPEN_FOR_FUNDING', 'RESERVED'] } },
+        }) : [],
+        canLend ? tx.sampleLoanRequest.findMany({
+          where: {
+            status: { in: ['OPEN_FOR_FUNDING', 'RESERVED'] },
+            borrower: { accountId: actor.accountId ? { not: null } : null },
+          },
           include: includeDetails, orderBy: { publishedAt: 'desc' },
-        }),
-        tx.sampleLoanRequest.findMany({
+        }) : [],
+        canLend ? tx.sampleLoanRequest.findMany({
           where: { funding: { lenderCaseId: actor.id } }, include: includeDetails,
           orderBy: { publishedAt: 'desc' },
-        }),
-        tx.sampleFundingWallet.findUnique({ where: { applicantId: actor.applicantId } }),
+        }) : [],
+        canLend ? tx.sampleFundingWallet.findUnique({ where: { applicantId: actor.applicantId } }) : null,
       ]);
       return {
         mine: mine.map((record) => serialize(record, actor)),
         marketplace: marketplace.map((record) => serialize(record, actor)),
         lending: lending.map((record) => serialize(record, actor)),
-        availableSampleFunds: wallet?.available ?? SAMPLE_WALLET_OPENING_BALANCE,
-        canPublish: certificateIsValid(actor, clock()),
+        availableSampleFunds: canLend ? wallet?.available ?? SAMPLE_WALLET_OPENING_BALANCE : 0,
+        canPublish: canBorrow && certificateIsValid(actor, clock()),
       } satisfies SampleLoanOverview;
     });
     res.json(data);
   }));
 
   router.post('/', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req);
+    const actor = await verifiedActor(req, 'BORROWER');
     const draft = draftInput.parse(req.body);
     const annualRateBps = validateTerms(actor, draft, clock());
     const where = { borrowerCaseId_clientRequestId: { borrowerCaseId: actor.id, clientRequestId: draft.clientRequestId } };
@@ -167,7 +183,7 @@ export function sampleLoanRequestsRouter(
   }));
 
   router.post('/:id/publish', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req);
+    const actor = await verifiedActor(req, 'BORROWER');
     const id = requestId(req);
     const { expectedVersion } = versionInput.extend({ confirmTerms: z.literal(true) }).strict().parse(req.body);
     const record = await db.$transaction(async (tx) => {
@@ -181,7 +197,7 @@ export function sampleLoanRequestsRouter(
       return tx.sampleLoanRequest.update({
         where: { id, status: 'DRAFT', version: expectedVersion },
         data: {
-          activeBorrowerKey: actor.applicantId, status: 'OPEN_FOR_FUNDING', publishedAt: now,
+          activeBorrowerKey: actor.accountId ?? actor.applicantId, status: 'OPEN_FOR_FUNDING', publishedAt: now,
           fundingDeadline: new Date(now.getTime() + SAMPLE_FUNDING_WINDOW_MS), version: { increment: 1 },
         },
         include: includeDetails,
@@ -194,14 +210,16 @@ export function sampleLoanRequestsRouter(
   }));
 
   router.post('/:id/reserve', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req);
+    const actor = await verifiedActor(req, 'LENDER');
     const id = requestId(req);
     const { expectedVersion } = versionInput.strict().parse(req.body);
     const record = await db.$transaction(async (tx) => {
       await refreshDeadlines(tx, clock());
       const current = await tx.sampleLoanRequest.findUnique({ where: { id }, include: includeDetails });
-      if (!current || current.status === 'DRAFT') return fail(404, 'Không tìm thấy yêu cầu đã đăng.');
-      if (current.borrower.applicantId === actor.applicantId) fail(403, 'Không thể giữ chỗ yêu cầu của cùng định danh.');
+      if (!current || current.status === 'DRAFT' || Boolean(current.borrower.accountId) !== Boolean(actor.accountId)) {
+        return fail(404, 'Không tìm thấy yêu cầu đã đăng.');
+      }
+      if (sameIdentity(current, actor)) fail(403, 'Không thể giữ chỗ yêu cầu của cùng định danh.');
       if (current.status === 'RESERVED' && current.reservedByCaseId === actor.id &&
           current.version === expectedVersion + 1) return current;
 
@@ -225,7 +243,7 @@ export function sampleLoanRequestsRouter(
 
 
   router.post('/:id/fund', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req);
+    const actor = await verifiedActor(req, 'LENDER');
     const id = requestId(req);
     const { expectedVersion, principal } = versionInput.extend({
       principal: z.number().int().positive().max(10_000_000),
@@ -243,7 +261,7 @@ export function sampleLoanRequestsRouter(
       if (current.status !== 'RESERVED' || current.version !== expectedVersion) {
         fail(409, 'Yêu cầu hoặc lượt giữ chỗ đã thay đổi. Hãy tải lại.');
       }
-      if (current.reservedByCaseId !== actor.id || current.borrower.applicantId === actor.applicantId) {
+      if (current.reservedByCaseId !== actor.id || sameIdentity(current, actor)) {
         fail(403, 'Chỉ phiên người cho vay đang giữ chỗ mới được khóa vốn.');
       }
       if (principal !== current.principal) fail(409, 'Số tiền phải đúng bằng toàn bộ khoản vay.');
@@ -284,7 +302,7 @@ export function sampleLoanRequestsRouter(
   }));
 
   router.post('/:id/refund', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req);
+    const actor = await verifiedActor(req, 'LENDER');
     const id = requestId(req);
     const { expectedVersion } = versionInput.strict().parse(req.body);
     const record = await db.$transaction(async (tx) => {
@@ -321,7 +339,7 @@ export function sampleLoanRequestsRouter(
   }));
 
   router.post('/:id/cancel', endpoint(async (req, res) => {
-    const actor = await verifiedActor(req);
+    const actor = await verifiedActor(req, 'BORROWER');
     const id = requestId(req);
     const { expectedVersion } = versionInput.strict().parse(req.body);
     const record = await db.$transaction(async (tx) => {
