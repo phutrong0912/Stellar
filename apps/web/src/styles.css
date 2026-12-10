@@ -641,7 +641,7 @@ summary {
   gap: 160px;
   min-height: 560px;
   margin: 0;
-  background: linear-gradient(180deg, rgba(14, 39, 75, .72) 0%, rgba(14, 39, 75, .10) 29%, rgba(14, 39, 75, .96) 100%), var(--cover) url('/media/moc-workshop-still.webp') center 45% / cover no-repeat;
+  background: linear-gradient(180deg, rgba(14, 39, 75, .72) 0%, rgba(14, 39, 75, .10) 29%, rgba(14, 39, 75, .96) 100%), var(--cover) url('/media/stellar-p2p-network.webp') 57% 45% / cover no-repeat;
   border-radius: 25px;
 }
 .entry-hero h1 { font-size: clamp(2rem, 4.4vw, 3.5rem); line-height: 1.08; letter-spacing: -.045em; }
@@ -661,7 +661,7 @@ summary {
 .workspace-nav a { min-height: 43px; }
 .workspace-content { min-width: 0; }
 /* Illustration is secondary to the title and stays clear of controls. */
-.cover-workshop { --cover-image: url('/media/moc-workshop-still.webp'); --cover-position: 44%; }
+.cover-finance { --cover-image: url('/media/stellar-finance.webp'); --cover-position: 44%; }
 .cover-documents { --cover-image: url('/media/stellar-documents.webp'); --cover-position: 49%; }
 .cover-credit { --cover-image: url('/media/stellar-credit.webp'); --cover-position: 51%; }
 .cover-calculator { --cover-image: url('/media/stellar-calculator.webp'); --cover-position: 52%; }

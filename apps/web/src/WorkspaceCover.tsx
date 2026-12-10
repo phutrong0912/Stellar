@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-type CoverImage = 'workshop' | 'documents' | 'credit' | 'calculator';
+type CoverImage = 'finance' | 'documents' | 'credit' | 'calculator';
 
 export function WorkspaceCover({ id, title, image, children }: {
   id: string;

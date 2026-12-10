@@ -143,8 +143,8 @@ export function App() {
         <header className="header entry-hero">
           <div className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar</div>
           <div className="entry-hero-copy">
-            <h1>Vay vốn dựa trên<br className="entry-break" /> dòng tiền đã xác minh</h1>
-            <p>Gửi chứng từ để nhận điểm tín nhiệm và hạn mức. Người cho vay tự chọn khoản muốn cấp vốn.</p>
+            <h1>Vay ngang hàng<br className="entry-break" /> dựa trên dòng tiền</h1>
+            <p>Người vay xác minh dòng tiền để nhận điểm tín nhiệm và hạn mức. Người cho vay chọn khoản muốn cấp vốn.</p>
             <p className="demo-disclosure">Bản thử trên Stellar Testnet · Chứng từ và tài sản mô phỏng</p>
           </div>
         </header>
@@ -237,7 +237,7 @@ export function App() {
           )}
           {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
             <section className="card sample-intake" hidden={activePage !== 'yeu-cau-vay'} id="yeu-cau-vay" tabIndex={-1} aria-labelledby="loan-workspace-title">
-              <WorkspaceCover id="loan-workspace-title" title={loanTitle} image="workshop">
+              <WorkspaceCover id="loan-workspace-title" title={loanTitle} image="finance">
                 {account.role === 'LENDER' ? 'Xem yêu cầu và chọn khoản muốn cấp vốn.'
                   : 'Theo dõi yêu cầu, hạn mức và các kỳ trả nợ của bạn.'}
               </WorkspaceCover>
