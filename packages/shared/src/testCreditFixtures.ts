@@ -1,5 +1,18 @@
 import type { CreditEvidence } from './testCreditAssessment.js';
 
+export const newEnterpriseSample = {
+  assessedOn: '2026-12-07',
+  ageMonths: 4,
+  debt: 1_000_000,
+  months: [
+    { month: '2026-09', declared: 42_000_000, received: 42_000_000, costs: 34_000_000 },
+    { month: '2026-10', declared: 47_000_000, received: 47_000_000, costs: 38_000_000 },
+    { month: '2026-11', declared: 51_000_000, received: 51_000_000, costs: 41_000_000 },
+  ],
+  supplierOnTime: 6,
+  supplierDue: 6,
+} as const;
+
 export const sampleSalary: CreditEvidence = {
   segment: 'SALARIED', assessedOn: '2026-12-07', termMonths: 3,
   months: ['2026-09', '2026-10', '2026-11'].map((month) => ({

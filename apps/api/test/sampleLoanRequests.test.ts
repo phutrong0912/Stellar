@@ -18,7 +18,7 @@ test('enforces request, reservation, full funding and refund rules by identity',
   await writeFile(file, '');
   const db = new PrismaClient({ datasourceUrl: 'file:' + file.replaceAll('\\', '/') });
   t.after(async () => { await db.$disconnect(); await rm(dir, { recursive: true, force: true }); });
-  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql', '004_accounts.sql', '005_wallet_and_demo_profiles.sql', '006_testnet_escrow.sql', '007_testnet_installments.sql', '008_default_decisions.sql', '010_monthly_income_and_limits.sql', '011_funded_limit_recheck.sql', '012_reservation_attempts.sql']) {
+  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql', '004_accounts.sql', '005_wallet_and_demo_profiles.sql', '006_testnet_escrow.sql', '007_testnet_installments.sql', '008_default_decisions.sql', '010_monthly_income_and_limits.sql', '011_funded_limit_recheck.sql', '012_reservation_attempts.sql', '015_sample_document_attachments.sql']) {
     const sql = await readFile(new URL('../../../database/migrations/' + name, import.meta.url), 'utf8');
     for (const statement of sql.split(';').map((item) => item.trim()).filter(Boolean)) {
       await db.$executeRawUnsafe(statement);

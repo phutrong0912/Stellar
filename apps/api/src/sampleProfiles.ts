@@ -1,5 +1,5 @@
 import {
-  assessTestCredit, historyPoints, incomeVerificationPoints, overdueRecoveryPoints, sampleFreelance, sampleSalary,
+  assessTestCredit, historyPoints, incomeVerificationPoints, overdueRecoveryPoints, newEnterpriseSample, sampleFreelance, sampleSalary,
   summarizeVerifiedFinances, type PaymentHistory, type SampleIncomeMonth,
   type TestLoanGrade, type FinancialEvidence, type SampleApplicantId, type SampleAssessment,
   type SampleCatalog, type SampleDocumentId,
@@ -51,8 +51,8 @@ const businessCases = {
     reviewerPoints: { profit: 9, stability: 9, continuity: 4 },
   },
   'new-enterprise': {
-    ageMonths: 4, revenue: [42_000_000, 47_000_000, 51_000_000], costs: [34_000_000, 38_000_000, 41_000_000],
-    debt: 1_000_000, supplierOnTime: 6, supplierDue: 6, loanPayments: { status: 'NONE' },
+    ...newEnterpriseSample, revenue: newEnterpriseSample.months.map((month) => month.received),
+    costs: newEnterpriseSample.months.map((month) => month.costs), loanPayments: { status: 'NONE' },
     reviewerPoints: { profit: 9, stability: 9, continuity: 5 },
   },
 } as const;
@@ -96,11 +96,12 @@ export function evaluatedProfile(id: string, termMonths: number, policy?: string
     : id === 'new-enterprise' ? businessCases['new-enterprise'] : null;
   const fixture = id === 'independent-worker' ? sampleFreelance : sampleSalary;
   const saved = storedIncome ? JSON.parse(storedIncome) as { assessedOn: string; rows: SampleIncomeMonth[] } : null;
-  const rows = saved?.rows ?? fixture.months.map((month, index) => {
+  const rows = saved?.rows ?? (id === 'new-enterprise' ? newEnterpriseSample.months.map((month) => ({ ...month })) : fixture.months.map((month, index) => {
     const received = business?.revenue[index] ?? Number(month.netIncome);
     return { month: month.month, declared: received, received, costs: business?.costs[index] ?? Number(month.expenses) };
-  });
-  const income = incomeEvidenceReport(rows, saved?.assessedOn ?? fixture.assessedOn, Boolean(business));
+  }));
+  const assessedOn = id === 'new-enterprise' ? newEnterpriseSample.assessedOn : fixture.assessedOn;
+  const income = incomeEvidenceReport(rows, saved?.assessedOn ?? assessedOn, Boolean(business));
   if (!income || income.ratioBps === null) return null;
   const incomePoints = incomeVerificationPoints(income.ratioBps);
   if (incomePoints === null) return null;

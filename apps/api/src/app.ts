@@ -110,7 +110,7 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
     const deployment = config.testnetEscrow;
     const escrow = deployment ? new TestnetLoanEscrow(sampleDb,
       new TestnetEscrowRpc(config.stellarRpcUrl, deployment.contractId, deployment.assetIssuer, deployment.signerSecret)) : undefined;
-    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken, escrow));
+    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken, escrow, config.sampleDocumentKey));
   }
 
   return app;

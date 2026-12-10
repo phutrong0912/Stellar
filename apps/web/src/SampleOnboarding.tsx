@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SampleDocumentPreview } from './SampleDocumentPreview.js';
 import { message, request, RequestError } from './sampleApi.js';
 import type {
   SampleApplicantId,
@@ -18,14 +19,14 @@ const labels = {
 };
 
 const borrowerHints = {
-  DRAFT: 'Thêm chứng từ có sẵn rồi gửi hồ sơ để duyệt.',
+  DRAFT: 'Tải chứng từ lên hoặc dùng mẫu để thử, sau đó gửi hồ sơ để duyệt.',
   SUBMITTED: 'Sau khi người duyệt lưu kết quả, chọn Tải lại hồ sơ để xem kết quả.',
   NEEDS_INFO: 'Thêm chứng từ theo yêu cầu rồi gửi lại hồ sơ.',
   VERIFIED: 'Mở Kết quả tín nhiệm để xem điểm và bước tiếp theo.',
   REJECTED: 'Mở lịch sử xử lý để xem kết quả duyệt.',
 };
 
-function CaseDetails({ record }: { record: SampleCase }) {
+function CaseDetails({ record, apiBase, review = false }: { record: SampleCase; apiBase: string; review?: boolean }) {
   const lastRequest = record.history.filter((event) => event.action === 'REQUEST_INFO').at(-1);
   return (
     <div className="sample-case">
@@ -39,11 +40,20 @@ function CaseDetails({ record }: { record: SampleCase }) {
         <p className="note"><strong>Cần bổ sung:</strong> {lastRequest.note}</p>
       )}
       <p><strong>Chứng từ</strong></p>
-      {record.documents.length === 0 ? <p>Chưa có chứng từ mẫu.</p> : (
-        <ul>
+      {record.documents.length === 0 ? <p>Chưa có chứng từ.</p> : (
+        <ul className="sample-document-list">
           {record.documents.map((doc) => (
             <li key={doc.id}>
-              {doc.title} · {doc.source} · {doc.period} · {labels[doc.status]}
+              <strong>{doc.title}</strong>
+              <span>{doc.source} · {doc.period} · {labels[doc.status]}</span>
+              {doc.attachment ? (
+                <a className="document-download"
+                  href={apiBase + '/v1/sample-onboarding' + (review ? '/review/cases/' + record.id : '/case') + '/document-files/' + doc.id}>
+                  Tải tệp để xem · {doc.attachment.fileName}
+                </a>
+              ) : record.applicantId === 'new-enterprise' && doc.templateId !== 'other' && (
+                <SampleDocumentPreview templateId={doc.templateId} />
+              )}
             </li>
           ))}
         </ul>
@@ -74,6 +84,8 @@ function Borrower({ apiBase, catalog, onCase }: {
   const [applicant, setApplicant] = useState<SampleApplicantId>('new-enterprise');
   const [consent, setConsent] = useState(false);
   const [template, setTemplate] = useState<SampleDocumentId>('bank-statement');
+  const [uploadType, setUploadType] = useState<SampleDocumentId | 'other'>('other');
+  const [uploadTitle, setUploadTitle] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -121,6 +133,35 @@ function Borrower({ apiBase, catalog, onCase }: {
     }
   }
 
+  async function upload(form: HTMLFormElement, expectedVersion: number) {
+    const file = new FormData(form).get('attachment');
+    if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+      setError('Chọn tệp PDF, PNG hoặc JPEG dung lượng tối đa 5 MB.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const fields = new URLSearchParams({ expectedVersion: String(expectedVersion), templateId: uploadType, fileName: file.name });
+      if (uploadType === 'other') fields.set('title', uploadTitle.trim());
+      const response = await fetch(apiBase + '/v1/sample-onboarding/case/document-files?' + fields, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': file.type }, body: file,
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { message?: string } | null;
+        throw new Error(payload?.message ?? 'Tải tệp thất bại. Hãy kiểm tra dung lượng và định dạng.');
+      }
+      setRecord(await response.json() as SampleCase);
+      form.reset();
+      setUploadType('other');
+      setUploadTitle('');
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const editable = record?.status === 'DRAFT' || record?.status === 'NEEDS_INFO';
   const supplementRequiredSince = record?.supplementRequiredSince ?? null;
   const eligibleDocuments = record?.requiredDocuments.length
@@ -138,7 +179,7 @@ function Borrower({ apiBase, catalog, onCase }: {
       {error && <p role="alert" className="pill pill-err">{error}</p>}
       {record ? (
         <>
-          <CaseDetails record={record} />
+          <CaseDetails record={record} apiBase={apiBase} />
           <p className="next-action" role="status">{borrowerHints[record.status]}</p>
           <div className="sample-case">
             {record.status === 'VERIFIED' && <a className="action-link" href="#ket-qua">Xem kết quả tín nhiệm</a>}
@@ -157,7 +198,31 @@ function Borrower({ apiBase, catalog, onCase }: {
                 </ul>
               </div>
             )}
+            {editable && (
+              <form className="upload-panel" onSubmit={(event) => {
+                event.preventDefault();
+                void upload(event.currentTarget, record.version);
+              }}>
+                <h3>Tải chứng từ từ máy</h3>
+                <label>Loại chứng từ
+                  <select value={uploadType} onChange={(event) => setUploadType(event.target.value as typeof uploadType)}>
+                    <option value="other">Chứng từ khác</option>
+                    {eligibleDocuments.map((item) => <option key={item.id} value={item.id}>{item.title.replace(/ mẫu$/, '')}</option>)}
+                  </select>
+                </label>
+                {uploadType === 'other' && <label>Tên chứng từ
+                  <input value={uploadTitle} onChange={(event) => setUploadTitle(event.target.value)} maxLength={100} required />
+                </label>}
+                <label>Tệp đính kèm
+                  <input name="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg" required />
+                </label>
+                <small>PDF, PNG hoặc JPEG, tối đa 5 MB. Dùng tệp thử nghiệm.</small>
+                <button type="submit" disabled={busy}>Tải chứng từ lên</button>
+              </form>
+            )}
             {editable && selectedTemplate && (
+              <details className="sample-template-picker">
+                <summary>Dùng chứng từ có sẵn để thử demo</summary>
               <form onSubmit={(event) => {
                 event.preventDefault();
                 void update('/case/documents', { templateId: selectedTemplate, expectedVersion: record.version });
@@ -169,6 +234,7 @@ function Borrower({ apiBase, catalog, onCase }: {
                 </label>
                 <button type="submit" disabled={busy}>Thêm chứng từ mẫu</button>
               </form>
+              </details>
             )}
             {editable && (
               <button
@@ -248,21 +314,30 @@ function Reviewer({ apiBase }: { apiBase: string }) {
     setIncomeMonths([emptyMonth, emptyMonth, emptyMonth]);
   }
 
+  const requiresIncome = record?.documents.some((doc) =>
+    doc.attachment && doc.status !== 'SUPERSEDED' && doc.templateId !== 'other' && record.requiredDocuments.includes(doc.templateId));
+  const showIncomeForm = enterIncome || requiresIncome;
   return (
     <>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
-      <div className="sample-case">
-        <button type="button" disabled={busy} onClick={() => void act(async () => {
+      <div className="review-layout">
+      <aside className="review-queue" aria-label="Danh sách hồ sơ">
+        <button className="secondary" type="button" disabled={busy} onClick={() => void act(async () => {
           await refresh();
           if (record) await openCase(record.id);
         })}>Tải lại danh sách</button>
         {queue.length === 0 && <p>Chưa có hồ sơ đã gửi.</p>}
         {queue.map((item) => (
-          <button key={item.id} type="button" disabled={busy} onClick={() => void act(() => openCase(item.id))}>
-            {item.name} · {labels[item.status]} · {item.submittedBy ?? item.id.slice(0, 8)}
+          <button className="review-case-button" key={item.id} type="button" disabled={busy}
+            aria-pressed={record?.id === item.id} onClick={() => void act(() => openCase(item.id))}>
+            <strong>{item.name}</strong>
+            <small>{labels[item.status]} · {item.submittedBy ?? item.id.slice(0, 8)}</small>
           </button>
         ))}
-        {record && <CaseDetails record={record} />}
+      </aside>
+      <div className="sample-case review-detail">
+        {!record && <p>Chọn một hồ sơ để xem chứng từ và lưu kết quả duyệt.</p>}
+        {record && <CaseDetails key={record.id} record={record} apiBase={apiBase} review />}
         {record?.status === 'SUBMITTED' && (
           <form onSubmit={(event) => {
             event.preventDefault();
@@ -271,7 +346,7 @@ function Reviewer({ apiBase }: { apiBase: string }) {
                 apiBase, `/review/cases/${record.id}/decisions`,
                 {
                   decision, note, expectedVersion: record.version,
-                  ...(decision === 'VERIFY' && enterIncome ? {
+                  ...(decision === 'VERIFY' && showIncomeForm ? {
                     incomeMonths: incomeMonths.map(({ month, declared, received, costs }) => ({
                       month, declared: Number(declared), received: Number(received), costs: Number(costs),
                     })),
@@ -294,10 +369,10 @@ function Reviewer({ apiBase }: { apiBase: string }) {
               <fieldset>
                 <legend>Nguồn thu theo tháng</legend>
                 <label className="sample-loan-confirm">
-                  <input type="checkbox" checked={enterIncome} onChange={(event) => setEnterIncome(event.target.checked)} />
+                  <input type="checkbox" checked={Boolean(showIncomeForm)} disabled={requiresIncome} onChange={(event) => setEnterIncome(event.target.checked)} />
                   Nhập số liệu đã đối chiếu từ chứng từ
                 </label>
-                {enterIncome ? (
+                {showIncomeForm ? (
                   <>
                     <p>Nhập từ 3 đến 6 tháng gần nhất đã kết thúc. Đơn vị tVND.</p>
                     {incomeMonths.map((row, index) => (
@@ -332,6 +407,7 @@ function Reviewer({ apiBase }: { apiBase: string }) {
           </form>
         )}
       </div>
+      </div>
     </>
   );
 }
@@ -364,7 +440,7 @@ export function SampleOnboarding({ apiBase, role, onCase }: {
       ) : (
         <>
           <h2 id="sample-title">Hồ sơ và chứng từ</h2>
-          <p>Chọn một nhóm, thêm chứng từ có sẵn rồi gửi để người duyệt đối chiếu.</p>
+          <p>Tạo hồ sơ, đính kèm chứng từ và gửi để người duyệt đối chiếu.</p>
           {error && (
             <p role="alert" className="pill pill-err">{error}{' '}
               <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1); }}>Thử lại</button>

@@ -103,8 +103,17 @@ model SampleIntakeDocument {
   status       String           @default("PENDING")
   addedVersion Int
   intakeCase   SampleIntakeCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  attachment   SampleDocumentAttachment?
 
   @@unique([caseId, addedVersion])
+}
+
+model SampleDocumentAttachment {
+  documentId  String               @id
+  fileName    String
+  contentType String
+  encrypted   Bytes
+  document    SampleIntakeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 }
 
 model SampleIntakeEvent {

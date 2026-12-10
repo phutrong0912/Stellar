@@ -34,7 +34,7 @@ test('registers, logs in and enforces three account roles through a sample fundi
   await writeFile(filename, '');
   const db = new PrismaClient({ datasourceUrl: 'file:' + filename.replaceAll('\\', '/') });
   t.after(async () => { await db.$disconnect(); await rm(dir, { recursive: true, force: true }); });
-  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql', '004_accounts.sql', '005_wallet_and_demo_profiles.sql', '006_testnet_escrow.sql', '007_testnet_installments.sql', '008_default_decisions.sql', '009_reserve_fund.sql', '010_monthly_income_and_limits.sql', '011_funded_limit_recheck.sql', '012_reservation_attempts.sql', '013_prepayment_simulation.sql', '014_restructure_proposals.sql']) {
+  for (const name of ['001_sample_intake.sql', '002_sample_loan_requests.sql', '003_sample_loan_funding.sql', '004_accounts.sql', '005_wallet_and_demo_profiles.sql', '006_testnet_escrow.sql', '007_testnet_installments.sql', '008_default_decisions.sql', '009_reserve_fund.sql', '010_monthly_income_and_limits.sql', '011_funded_limit_recheck.sql', '012_reservation_attempts.sql', '013_prepayment_simulation.sql', '014_restructure_proposals.sql', '015_sample_document_attachments.sql']) {
     const sql = await readFile(new URL('../../../database/migrations/' + name, import.meta.url), 'utf8');
     for (const statement of sql.split(';').map((entry) => entry.trim()).filter(Boolean)) {
       await db.$executeRawUnsafe(statement);
@@ -42,7 +42,7 @@ test('registers, logs in and enforces three account roles through a sample fundi
   }
   let scoringTime: Date | undefined;
   const server = createApp({
-    config: parseConfig({}), sampleDb: db,
+    config: parseConfig({ SAMPLE_DOCUMENT_KEY: randomBytes(32).toString('hex') }), sampleDb: db,
     sampleLoanClock: () => scoringTime ?? new Date(),
     checkDb: async () => ({ ok: true }), checkRpc: async () => ({ ok: true }),
   }).listen(0, '127.0.0.1');
@@ -118,7 +118,34 @@ test('registers, logs in and enforces three account roles through a sample fundi
     ({ data: record } = await call(sample + '/case/submit', 200, borrower, { expectedVersion: record.version }));
   }
   await attach(enterprise.documents[0]);
+  const fileQuery = new URLSearchParams({
+    expectedVersion: String(record.version), templateId: 'other', title: 'Chứng từ bổ sung', fileName: 'demo.pdf',
+  });
+  const fileUrl = base + sample + '/case/document-files?' + fileQuery;
+  const file = '%PDF-1.4\n%%EOF\n';
+  const upload = (content: string) => fetch(fileUrl, {
+    method: 'POST', headers: { Cookie: borrower!, 'Content-Type': 'application/pdf' }, body: content,
+  });
+  assert.equal((await upload('plain text')).status, 415);
+  const uploaded = await upload(file);
+  assert.equal(uploaded.status, 201);
+  record = await uploaded.json();
+  const attachment = record.documents.at(-1);
+  assert.equal(attachment.templateId, 'other');
+  assert.equal(attachment.attachment.fileName, 'demo.pdf');
+  const storedFile = await db.sampleDocumentAttachment.findUniqueOrThrow({ where: { documentId: attachment.id } });
+  assert.notDeepEqual(Buffer.from(storedFile.encrypted), Buffer.from(file));
+  const borrowerFile = base + sample + '/case/document-files/' + attachment.id;
+  const reviewerFile = base + sample + '/review/cases/' + record.id + '/document-files/' + attachment.id;
+  const download = (url: string, cookie: string | undefined) => fetch(url, { headers: { Cookie: cookie ?? '' } });
+  assert.equal((await download(borrowerFile, lender)).status, 403);
+  assert.equal((await download(reviewerFile, reviewer)).status, 404);
+  assert.equal(await (await download(borrowerFile, borrower)).text(), file);
   await submit();
+  const downloaded = await download(reviewerFile, reviewer);
+  assert.equal(downloaded.status, 200);
+  assert.match(downloaded.headers.get('content-disposition') ?? '', /^attachment/);
+  assert.equal(await downloaded.text(), file);
   const decisions = sample + '/review/cases/' + record.id + '/decisions';
   await call(decisions, 403, lender, { decision: 'VERIFY', expectedVersion: record.version });
   await call(decisions, 409, reviewer, { decision: 'VERIFY', expectedVersion: record.version });

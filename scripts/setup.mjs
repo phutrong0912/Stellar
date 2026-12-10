@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,10 @@ if (!fs.existsSync(envPath)) {
 }
 
 const storageDir = path.join(rootDir, 'storage', 'documents');
+const envContent = fs.readFileSync(envPath, 'utf8');
+if (!process.env.SAMPLE_DOCUMENT_KEY && !/^SAMPLE_DOCUMENT_KEY[ \t]*=[ \t]*[^\s#]/m.test(envContent)) {
+  fs.appendFileSync(envPath, `\nSAMPLE_DOCUMENT_KEY=${randomBytes(32).toString('hex')}\n`);
+}
 fs.mkdirSync(storageDir, { recursive: true });
 console.log('[Setup] Đã chuẩn bị thư mục lưu chứng từ cách ly: storage/documents');
 

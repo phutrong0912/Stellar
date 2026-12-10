@@ -17,6 +17,7 @@ const envSchema = z.object({
   SETTLEMENT_MODE: z.enum(['MOCK', 'TESTNET']).default('MOCK'),
   TESTNET_TVND_ISSUER: z.string().default(''),
   TESTNET_ESCROW_SIGNER: z.string().default(''),
+  SAMPLE_DOCUMENT_KEY: z.string().regex(/^[0-9a-f]{64}$/i).or(z.literal('')).default(''),
 });
 
 export interface AppConfig {
@@ -31,6 +32,7 @@ export interface AppConfig {
   assetCode: string;
   assetSacId: string | null;
   assetDecimals: number;
+  sampleDocumentKey?: Buffer;
   testnetEscrow: { contractId: string; assetIssuer: string; signerSecret: string } | null;
 }
 
@@ -61,6 +63,7 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     assetCode: testnet ? 'TVND' : parsed.ASSET_CODE,
     assetSacId: testnet ? new Asset('TVND', parsed.TESTNET_TVND_ISSUER).contractId(Networks.TESTNET) : parsed.ASSET_SAC_ID || null,
     assetDecimals: testnet ? 7 : parsed.ASSET_DECIMALS,
+    sampleDocumentKey: parsed.SAMPLE_DOCUMENT_KEY ? Buffer.from(parsed.SAMPLE_DOCUMENT_KEY, 'hex') : undefined,
     testnetEscrow: testnet ? {
       contractId: parsed.ESCROW_CONTRACT_ID,
       assetIssuer: parsed.TESTNET_TVND_ISSUER,

@@ -74,6 +74,8 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Người cho vay có thể nhả lượt giữ chỗ trước khi khóa vốn. Mỗi định danh có một lượt cho mỗi yêu cầu vay, kể cả khi đã hủy hoặc hết hạn.
 - Mô phỏng trả trước một phần theo thứ tự Fintech, tính lãi ngoài kỳ theo Actual/365 và lưu lịch ban đầu cùng các lịch đã tính lại. Thanh toán từng phần trên Stellar còn theo lộ trình.
 - Cơ cấu nợ mô phỏng yêu cầu người vay, người đã cấp vốn và quản lý rủi ro xác nhận. Lịch mới áp dụng sau xác nhận thứ ba, lịch trước cơ cấu và lịch sử quá hạn vẫn lưu.
+- Bản thử Xưởng in Mộc hiển thị nội dung của năm chứng từ giả lập. Giao diện theo vai trò tách hàng chờ, hồ sơ, tín nhiệm, khoản vay và các nghiệp vụ liên quan.
+- Hồ sơ bản thử hỗ trợ tệp PDF, PNG và JPEG theo loại bắt buộc hoặc theo tên người nộp đặt. Tệp lưu mã hóa và tải lại qua quyền chủ hồ sơ hoặc người duyệt.
 
 ## Bằng chứng P01
 

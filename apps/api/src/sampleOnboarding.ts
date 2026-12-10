@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { Router, type Request } from 'express';
+import { raw, Router, type Request } from 'express';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import { checkDocumentFile, decryptDocument, documentLimit, documentTypes, encryptDocument } from './sampleDocumentFiles.js';
 import { endpoint, fail } from './sampleRouteSupport.js';
 import { sampleLoanRequestsRouter } from './sampleLoanRequests.js';
 import { requireAccount } from './accounts.js';
@@ -50,7 +51,7 @@ const decisionInput = versionInput.extend({
   incomeMonths: incomeMonths.optional(),
 }).strict();
 const caseInclude = {
-  documents: { orderBy: { addedVersion: 'asc' as const } },
+  documents: { include: { attachment: { select: { fileName: true, contentType: true } } }, orderBy: { addedVersion: 'asc' as const } },
   events: { orderBy: { version: 'asc' as const } },
 };
 type StoredCase = Prisma.SampleIntakeCaseGetPayload<{ include: typeof caseInclude }>;
@@ -83,9 +84,10 @@ function serialize(record: StoredCase, repayments?: RepaymentEvidence): SampleCa
     requiredDocuments: record.assessmentPolicy === profilePolicy ? [...applicant?.documents ?? []] : [],
     assessment: record.status === 'VERIFIED' ? evaluatedProfile(record.applicantId, 3, record.assessmentPolicy, repayments, record.incomeEvidence)?.assessment ?? null : null,
     supplementRequiredSince: record.supplementRequiredSince,
-    documents: record.documents.map(({ id, templateId, title, source, period, status, addedVersion }) => ({
+    documents: record.documents.map(({ id, templateId, title, source, period, status, addedVersion, attachment }) => ({
       id, templateId: templateId as SampleCase['documents'][number]['templateId'],
       title, source, period, status: status as SampleCase['documents'][number]['status'], addedVersion,
+      ...(attachment ? { attachment } : {}),
     })),
     history: record.events.map(({ version, actor, action, note, createdAt }) => ({
       version, actor: actor as SampleCase['history'][number]['actor'],
@@ -95,7 +97,7 @@ function serialize(record: StoredCase, repayments?: RepaymentEvidence): SampleCa
 }
 
 export function sampleOnboardingRouter(
-  db: PrismaClient, now?: () => Date, legacyReviewerToken?: string, escrow?: TestnetLoanEscrow,
+  db: PrismaClient, now?: () => Date, legacyReviewerToken?: string, escrow?: TestnetLoanEscrow, documentKey?: Buffer,
 ): Router {
   const router = Router();
   async function currentRepayments(record: StoredCase) {
@@ -243,49 +245,89 @@ export function sampleOnboardingRouter(
     res.json(serialize(record, await currentRepayments(record)));
   }));
 
-  router.post('/case/documents', endpoint(async (req, res) => {
-    const { expectedVersion, templateId } = versionInput.extend({
-      templateId: z.enum(sampleDocumentIds),
-    }).strict().parse(req.body);
+  async function addDocument(
+    req: Request, expectedVersion: number, templateId: SampleCase['documents'][number]['templateId'],
+    customTitle?: string, attachment?: { fileName: string; contentType: string; encrypted: Uint8Array<ArrayBuffer> },
+  ) {
     const record = await getOwned(req, true);
     assertVersion(record, expectedVersion);
     if (record.status !== 'DRAFT' && record.status !== 'NEEDS_INFO') {
       fail(409, 'Chỉ thêm chứng từ khi hồ sơ là bản nháp hoặc cần bổ sung.');
     }
-    const template = documents.find((item) => item.id === templateId)!;
-    if (record.assessmentPolicy === profilePolicy &&
-        !profileFor(record.applicantId)?.documents.some((id) => id === templateId)) {
-      return fail(400, 'Chứng từ này không thuộc nhóm hồ sơ đã chọn.');
+    if (attachment && record.documents.filter((doc) => doc.attachment).length >= 20) {
+      fail(409, 'Mỗi hồ sơ được lưu tối đa 20 tệp.');
     }
-    const latest = record.documents.filter((doc) => doc.templateId === templateId).at(-1);
-    if (latest && (record.supplementRequiredSince === null || latest.addedVersion > record.supplementRequiredSince)) {
+    const template = documents.find((item) => item.id === templateId);
+    if (templateId !== 'other' && record.assessmentPolicy === profilePolicy &&
+        !profileFor(record.applicantId)?.documents.some((id) => id === templateId)) {
+      fail(400, 'Chứng từ này không thuộc nhóm hồ sơ đã chọn.');
+    }
+    const latest = templateId === 'other' ? undefined : record.documents.filter((doc) => doc.templateId === templateId).at(-1);
+    if (latest && !attachment && (record.supplementRequiredSince === null || latest.addedVersion > record.supplementRequiredSince)) {
       fail(409, 'Chứng từ mẫu đã được thêm trong lượt nộp này.');
     }
-    const updated = await changeCase(record, expectedVersion, {}, {
-      actor: 'BORROWER', action: 'DOCUMENT_ADDED', note: template.title,
+    const title = (attachment ? template?.title.replace(/ mẫu$/, '') : template?.title) ?? customTitle ?? 'Chứng từ khác';
+    return changeCase(record, expectedVersion, {}, {
+      actor: 'BORROWER', action: 'DOCUMENT_ADDED', note: title,
     }, async (tx, version) => {
       if (latest) {
         await tx.sampleIntakeDocument.update({ where: { id: latest.id }, data: { status: 'SUPERSEDED' } });
       }
       await tx.sampleIntakeDocument.create({
         data: {
-          caseId: record.id, templateId, title: template.title,
-          source: template.source, period: template.period, addedVersion: version,
+          caseId: record.id, templateId, title, addedVersion: version,
+          source: attachment ? 'Tệp do người vay tải lên' : template!.source,
+          period: attachment ? 'Theo nội dung tệp' : template!.period,
+          ...(attachment ? { attachment: { create: attachment } } : {}),
         },
       });
     });
-    res.json(serialize(updated));
+  }
+
+  router.post('/case/documents', endpoint(async (req, res) => {
+    const { expectedVersion, templateId } = versionInput.extend({
+      templateId: z.enum(sampleDocumentIds),
+    }).strict().parse(req.body);
+    res.json(serialize(await addDocument(req, expectedVersion, templateId)));
   }));
+
+  router.post('/case/document-files', raw({ type: documentTypes, limit: documentLimit, inflate: false }), endpoint(async (req, res) => {
+    if (!documentKey) return fail(503, 'Tính năng tải tệp chưa được cấu hình.');
+    const fields = z.object({
+      expectedVersion: z.coerce.number().int().positive().max(2_147_483_646),
+      templateId: z.enum([...sampleDocumentIds, 'other']),
+      title: z.string().trim().min(1).max(100).optional(),
+      fileName: z.string().trim().min(1).max(140).regex(/^[^\u0000-\u001f\u007f/\\]+$/),
+    }).strict().parse(req.query);
+    if (fields.templateId === 'other' && !fields.title) fail(400, 'Nhập tên chứng từ khác.');
+    const contentType = req.is(documentTypes) || '';
+    const body = checkDocumentFile(req.body, contentType);
+    const attachment = { fileName: fields.fileName, contentType, encrypted: encryptDocument(body, documentKey) };
+    res.status(201).json(serialize(await addDocument(req, fields.expectedVersion, fields.templateId, fields.title, attachment)));
+  }));
+
+  const serveDocumentFile = (loadCase: (req: Request) => Promise<StoredCase>) => endpoint(async (req, res) => {
+    if (!documentKey) return fail(503, 'Tính năng xem tệp chưa được cấu hình.');
+    const record = await loadCase(req);
+    const id = z.string().uuid().parse(req.params['documentId']);
+    if (!record.documents.some((doc) => doc.id === id && doc.attachment)) fail(404, 'Không tìm thấy tệp chứng từ.');
+    const file = await db.sampleDocumentAttachment.findUnique({ where: { documentId: id } });
+    if (!file) return fail(404, 'Không tìm thấy tệp chứng từ.');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.attachment(file.fileName).type(file.contentType).send(decryptDocument(file.encrypted, documentKey));
+  });
+
+  router.get('/case/document-files/:documentId', serveDocumentFile(getOwned));
 
   router.post('/case/submit', endpoint(async (req, res) => {
     const { expectedVersion } = versionInput.strict().parse(req.body);
     const record = await getOwned(req, true);
     assertVersion(record, expectedVersion);
     if (record.status !== 'DRAFT' && record.status !== 'NEEDS_INFO') fail(409, 'Hồ sơ không ở trạng thái cho phép gửi duyệt.');
-    if (record.documents.length === 0) fail(409, 'Hãy thêm ít nhất một chứng từ mẫu.');
+    if (record.documents.length === 0) fail(409, 'Hãy thêm ít nhất một chứng từ.');
     const requestedAt = record.supplementRequiredSince;
     if (requestedAt !== null && !record.documents.some((doc) => doc.addedVersion > requestedAt)) {
-      fail(409, 'Hãy bổ sung chứng từ mẫu trước khi gửi lại.');
+      fail(409, 'Hãy bổ sung chứng từ trước khi gửi lại.');
     }
     res.json(serialize(await changeCase(record, expectedVersion, {
       status: 'SUBMITTED', supplementRequiredSince: null,
@@ -378,6 +420,8 @@ export function sampleOnboardingRouter(
     res.json(serialize(record, await currentRepayments(record)));
   }));
 
+  router.get('/review/cases/:id/document-files/:documentId', serveDocumentFile(getReviewCase));
+
   router.post('/review/cases/:id/decisions', endpoint(async (req, res) => {
     const record = await getReviewCase(req);
     const { expectedVersion, decision, note, incomeMonths: reviewedIncome } = decisionInput.parse(req.body);
@@ -390,6 +434,10 @@ export function sampleOnboardingRouter(
     if (decision === 'VERIFY' && record.assessmentPolicy === profilePolicy) {
       const present = record.documents.filter((doc) => doc.status === 'PENDING' || doc.status === 'VERIFIED');
       const missing = missingProfileDocuments(record.applicantId, present.map((doc) => doc.templateId as SampleCase['requiredDocuments'][number]));
+      if (!reviewedIncome && present.some((doc) =>
+        doc.attachment && profileFor(record.applicantId)?.documents.some((id) => id === doc.templateId))) {
+        fail(409, 'Hãy nhập số liệu đã đối chiếu từ các chứng từ bắt buộc được tải lên.');
+      }
       if (missing.length) {
         const titles = documents.filter((doc) => missing.includes(doc.id)).map((doc) => doc.title);
         return fail(409, 'Hãy yêu cầu bổ sung các chứng từ còn thiếu. ' + titles.join(', '));

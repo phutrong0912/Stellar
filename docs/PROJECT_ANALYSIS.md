@@ -115,6 +115,12 @@ Theo câu 6, người vay chọn dời ngày trả, kéo dài kỳ hạn hoặc 
 
 Bản thử giữ nguyên tổng gốc, tổng lãi còn lại trên lịch và lãi suất đã ký khi phân bổ nghĩa vụ. PDF chưa nêu công thức tính lãi hoặc phí phát sinh riêng do dời hoặc gia hạn. Sau khi áp dụng, số ngày quá hạn mô phỏng tính trên ngày đến hạn mới. Chứng từ ledger, điểm tín nhiệm dùng cho khoản vay thật trên Testnet và số dư ví tiếp tục dựa trên hợp đồng hiện hành. Migration `014_restructure_proposals.sql` chứa đề xuất, xác nhận và lịch sử của từng phiên bản.
 
+### Xem chứng từ trong bản thử
+
+Ca Xưởng in Mộc có năm bản xem trước dạng HTML. Nội dung giả lập dùng chung bộ số liệu thu chi với phần chấm điểm mặc định của ca. Khi người duyệt nhập số liệu đối chiếu riêng, phần kết quả dùng số liệu đã lưu và bản xem trước vẫn thể hiện chứng từ gốc mô phỏng. Điều hướng theo vai trò đưa người dùng vào đúng khu vực làm việc sau khi đăng nhập.
+
+Người vay có thể đính kèm PDF, PNG hoặc JPEG thử nghiệm vào loại chứng từ tương ứng hoặc thêm chứng từ tự đặt tên. API kiểm tra quyền, trạng thái và phiên bản hồ sơ, rồi mã hóa tệp trước khi lưu cùng phiên bản chứng từ trong SQLite. Người duyệt tải bản đính kèm qua đường dẫn có kiểm tra quyền và sử dụng mục nhập số liệu đã đối chiếu khi xử lý dữ liệu của tệp.
+
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).

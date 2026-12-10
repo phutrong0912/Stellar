@@ -56,14 +56,16 @@ npm run auth:create-reviewer -- demo-risk-manager RISK_MANAGER
 Người vay và người cho vay tự đăng ký trên giao diện. Tài khoản trình diễn từ xa, dữ liệu SQLite và khóa ví thử của máy demo được cấp riêng cho đội.
 
 1. **Người vay** đăng ký và kết nối Freighter (Varial) trên Stellar Testnet. Ký thông điệp để xác minh địa chỉ ví. Chọn một trong ba nhóm gồm người hưởng lương, hộ/cá nhân kinh doanh hoặc doanh nghiệp siêu nhỏ/mới thành lập. Chọn nhóm doanh nghiệp để thử ca **Xưởng in Mộc**. Đồng ý xử lý dữ liệu mẫu, thêm chứng từ rồi gửi duyệt.
-2. **Người duyệt** dùng tài khoản đã cấp ở một cửa sổ riêng. Vào hàng chờ, yêu cầu bổ sung kèm lý do hoặc xác minh hồ sơ.
-3. **Người vay** tải lại hồ sơ, thực hiện bổ sung nếu có. Khi hồ sơ đã xác minh, xem **Kết quả tín nhiệm** của chính hồ sơ đó rồi mở **Yêu cầu vay**, xem hạn mức và lịch trả, lưu bản nháp, xác nhận điều khoản và đăng.
+2. **Người duyệt** dùng tài khoản đã cấp ở một cửa sổ riêng. Vào **Hàng chờ duyệt hồ sơ**, mở ca Xưởng in Mộc và chọn **Xem chứng từ mẫu** ở từng mục để xem đủ năm bản tóm tắt. Đối chiếu xong, chọn xác minh hoặc yêu cầu bổ sung kèm lý do.
+3. **Người vay** mở **Hồ sơ và chứng từ**, tải lại hồ sơ và thực hiện bổ sung nếu có. Khi hồ sơ đã xác minh, mở **Kết quả tín nhiệm** để xem điểm, hạng và cách chấm. Trong **Khoản vay và trả nợ**, chọn kỳ hạn để xem hạn mức và lịch trả, lưu bản nháp, xác nhận điều khoản và đăng.
 4. **Người cho vay** đăng ký vai Người cho vay trong hồ sơ trình duyệt khác. Mở **Cấp vốn mẫu**, giữ chỗ, xác nhận điều khoản và khóa đủ vốn.
 5. **Người vay** tải lại yêu cầu và chọn **Hủy và yêu cầu hoàn vốn**. **Người cho vay** tải lại danh sách rồi chọn **Nhận hoàn vốn mẫu**.
 
 Trong chế độ mô phỏng, mỗi người cho vay bắt đầu với 10 triệu tVND. Yêu cầu chờ vốn tối đa 72 giờ, giữ chỗ tối đa 30 phút trong thời hạn cấp vốn và chuyển sang chờ hoàn nếu quá 24 giờ sau khi khóa. Tiền mẫu và chứng từ mẫu lưu trong SQLite. Ca Xưởng in Mộc có dữ liệu thực thu, chi phí và công nợ giả lập. Các mức điểm định tính và lãi suất là tham số minh họa cho demo.
 
 Ca ngày 91 và quỹ dự phòng trong bản trình diễn dùng đồng hồ và ledger mô phỏng. Trả trước một phần và cơ cấu nợ lưu phiên bản lịch trong SQLite để đối chiếu. Trên Stellar Testnet, luồng Escrow hiện hỗ trợ khóa vốn, giải ngân, trả nguyên từng kỳ, tất toán và hoàn vốn.
+
+Trong **Hồ sơ và chứng từ**, người vay có thể tải tệp thử PDF, PNG hoặc JPEG tối đa 5 MB. Chọn loại tương ứng cho chứng từ bắt buộc hoặc chọn **Chứng từ khác** và nhập tên. Người nộp và người duyệt có thể tải bản đính kèm để mở bằng ứng dụng trên máy. Lệnh `npm run setup` tạo khóa mã hóa cục bộ trong `.env` nếu chưa có. Giữ nguyên khóa khi dùng lại SQLite.
 
 ### Cấp vốn và giải ngân trên Stellar Testnet
 

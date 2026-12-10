@@ -320,7 +320,7 @@ th {
 .account-bar { justify-content: space-between; }
 .account-bar .pill { margin: 0; }
 
-.workflow-nav a[aria-current="step"] {
+.workspace-nav a[aria-current="page"] {
   border-color: #3864b9;
   background: #eaf1ff;
 }
@@ -371,25 +371,24 @@ th {
 .quote-preview details { margin-top: 8px; }
 .quote-preview button { margin-top: 12px; }
 .reference-tools { margin-bottom: 24px; }
-.reference-tools[open] summary { margin-bottom: 12px; }
-
-.workflow-nav ol {
-  counter-reset: workflow;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0;
-  margin: 0 0 24px;
-  list-style: none;
+.workspace-header { margin-bottom: 14px; }
+.workspace-header h1 { font-size: clamp(1.15rem, 3vw, 1.5rem); margin: 0; }
+.workspace-layout { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 18px; align-items: start; }
+.workspace-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
 }
 
-.workflow-nav a {
+.workspace-nav a {
   display: flex;
-  height: 100%;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid #d8e2f0;
+  padding: 9px 13px;
+  border: 1px solid transparent;
   border-radius: 10px;
   background: #fff;
   color: #173578;
@@ -397,23 +396,63 @@ th {
   text-decoration: none;
 }
 
-.workflow-nav a::before {
-  counter-increment: workflow;
-  content: counter(workflow);
-  display: grid;
-  place-items: center;
-  flex: 0 0 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #e6eefc;
-  font-size: .875rem;
-}
-
-.workflow-nav a:hover {
+.workspace-nav a:hover {
   background: #edf3ff;
   text-decoration: underline;
 }
 
+.review-layout { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 2fr); gap: 18px; margin-top: 18px; }
+.review-queue { display: flex; flex-direction: column; gap: 8px; }
+.sample-intake .review-case-button {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  background: #f6f8fc;
+  color: #182c4b;
+  border-color: #d8e2f0;
+  overflow-wrap: anywhere;
+}
+.sample-intake .review-case-button[aria-pressed="true"] { background: #eaf1ff; border-color: #3864b9; }
+.review-detail { min-width: 0; border-left: 1px solid #e2e8f0; padding-left: 18px; }
+.upload-panel { padding: 16px; background: #f6f8fc; border: 1px solid #d8e2f0; border-radius: 10px; }
+.upload-panel button { justify-self: start; }
+.sample-template-picker { padding: 10px 0; }
+.sample-template-picker form { margin-top: 8px; }
+.sample-template-picker summary { cursor: pointer; color: #173578; }
+.document-download { display: inline-block; margin-top: 6px; color: #173578; overflow-wrap: anywhere; }
+
+.sample-intake .sample-document-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+}
+.sample-document-list > li {
+  border: 1px solid #d8e2f0;
+  border-radius: 10px;
+  padding: 12px;
+}
+.sample-document-list > li > span {
+  display: block;
+  color: #425674;
+  font-size: .9rem;
+}
+.document-preview { margin-top: 8px; }
+.document-preview summary { cursor: pointer; color: #173578; }
+.document-preview .preview-close, .document-preview[open] .preview-open { display: none; }
+.document-preview[open] .preview-close { display: inline; }
+.document-body { margin-top: 10px; padding: 12px; background: #f4f7fc; border-radius: 8px; }
+.sample-intake .document-body p { margin: 0 0 8px; }
+.document-table { overflow-x: auto; }
+.document-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.document-table th, .document-table td { padding: 8px; border-bottom: 1px solid #d8e2f0; }
+.document-table thead { background: #e6eefc; }
+
+@media (max-width: 780px) {
+  .workspace-layout, .review-layout { grid-template-columns: minmax(0, 1fr); }
+  .workspace-nav { flex-direction: row; flex-wrap: wrap; }
+  .review-detail { border-left: 0; padding-left: 0; }
+}
 :focus-visible {
   outline: 3px solid #2459c2;
   outline-offset: 3px;
@@ -504,7 +543,4 @@ summary {
 .sample-loans .sample-loan-confirm { padding-top: 8px; }
 
 @media (max-width: 680px) {
-  .workflow-nav ol {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

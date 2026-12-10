@@ -44,7 +44,8 @@ export interface SampleCase extends SampleCaseSummary {
   supplementRequiredSince: number | null;
   documents: {
     id: string;
-    templateId: SampleDocumentId;
+    templateId: SampleDocumentId | 'other';
+    attachment?: { fileName: string; contentType: string };
     title: string;
     source: string;
     period: string;
