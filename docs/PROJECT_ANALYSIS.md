@@ -121,7 +121,7 @@ Ca Xưởng in Mộc có năm bản xem trước dạng HTML. Nội dung giả l
 
 Người vay có thể đính kèm PDF, PNG hoặc JPEG thử nghiệm vào loại chứng từ tương ứng hoặc thêm chứng từ tự đặt tên. API kiểm tra quyền, trạng thái và phiên bản hồ sơ, rồi mã hóa tệp trước khi lưu cùng phiên bản chứng từ trong SQLite. Người duyệt tải bản đính kèm qua đường dẫn có kiểm tra quyền và sử dụng mục nhập số liệu đã đối chiếu khi xử lý dữ liệu của tệp.
 
-Màu trạng thái duyệt đi cùng nhãn văn bản. Xanh lá biểu thị đã xác minh, vàng cam biểu thị cần bổ sung, đỏ biểu thị không hợp lệ và xanh dương biểu thị chờ duyệt. Ảnh xưởng in do ImageGen tạo dùng để minh họa ca mẫu.
+Giao diện bản thử dùng xanh biển đậm và xanh ngọc nhạt. Màu trạng thái duyệt đi cùng nhãn văn bản. Xanh lá biểu thị đã xác minh, vàng cam biểu thị cần bổ sung, đỏ biểu thị không hợp lệ và xanh dương biểu thị chờ duyệt. Ảnh xưởng in do ImageGen tạo dùng để minh họa ca mẫu.
 
 ## Rủi ro quyết định phạm vi
 
