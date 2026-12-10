@@ -43,18 +43,18 @@ Bộ 5 chứng từ gồm đăng ký doanh nghiệp, sao kê tài khoản doanh 
 
 ## 4. Dành cho IT — lấy code và chạy trên Windows
 
-Cài **Git** và **Node.js 22 trở lên**. Đặt tệp `Stellar-Testnet.bundle` vào thư mục hiện tại rồi chạy trên PowerShell:
+Cài **Git** và **Node.js 22 trở lên**, rồi chạy các lệnh sau trong PowerShell:
 
 ```powershell
-git clone --branch feat/sample-onboarding-review .\Stellar-Testnet.bundle Stellar-Testnet
-cd Stellar-Testnet
+git clone --branch feat/sample-onboarding-review https://github.com/phutrong0912/Stellar.git
+cd Stellar
 git status -sb
 npm ci
 npm run setup
 npm run auth:create-reviewer -- testnet-reviewer
 ```
 
-Lệnh cuối tạo tài khoản Người duyệt và in mật khẩu sinh ngẫu nhiên. `npm run setup` tạo `.env` và SQLite cục bộ. Tệp bundle là bản nhánh riêng đã đóng gói để IT lấy đúng code, gồm cả các commit chưa đẩy lên GitHub.
+Lệnh cuối tạo tài khoản Người duyệt và in mật khẩu sinh ngẫu nhiên. `npm run setup` tạo `.env` và SQLite cục bộ. Nếu đã tải tệp `Stellar-Testnet.bundle` trước đó, bạn vẫn có thể clone từ tệp để chạy bản ngoại tuyến. Dùng link GitHub ở trên để lấy bản mới nhất.
 
 - **Kiểm tra Web/API với dữ liệu mô phỏng:** chạy `npm run dev` rồi mở đường dẫn **Local** mà Vite in ra. Nếu muốn test kết nối ví ở chế độ này, dùng Varial Testnet và hai ví khác nhau. Chữ **Vốn mô phỏng** xác nhận luồng tiền chạy trong SQLite.
 - **Chạy đúng kịch bản ký Escrow:** thiết lập Testnet ở mục 5 trước khi đăng ký và tạo khoản vay. Kiểm tra góc trên Web ghi **Vốn Testnet**. Nút **Ký ví cấp vốn vào Escrow** chỉ có ở chế độ này.
