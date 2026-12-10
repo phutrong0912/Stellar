@@ -18,6 +18,16 @@ const labels = {
   VERIFY: 'Xác minh hồ sơ', REJECT: 'Đánh dấu không hợp lệ',
 };
 
+const statusTone: Record<SampleCase['status'], string> = {
+  DRAFT: 'neutral', SUBMITTED: 'pending', NEEDS_INFO: 'warn', VERIFIED: 'ok', REJECTED: 'err',
+};
+
+const reviewOptions: { decision: SampleDecision; label: string; tone: string }[] = [
+  { decision: 'VERIFY', label: 'Xác minh hồ sơ', tone: 'ok' },
+  { decision: 'REQUEST_INFO', label: 'Yêu cầu bổ sung', tone: 'warn' },
+  { decision: 'REJECT', label: 'Từ chối hồ sơ', tone: 'err' },
+];
+
 const borrowerHints = {
   DRAFT: 'Tải chứng từ lên hoặc dùng mẫu để thử, sau đó gửi hồ sơ để duyệt.',
   SUBMITTED: 'Sau khi người duyệt lưu kết quả, chọn Tải lại hồ sơ để xem kết quả.',
@@ -32,7 +42,7 @@ function CaseDetails({ record, apiBase, review = false }: { record: SampleCase; 
     <div className="sample-case">
       <p>
         <strong>{record.name}</strong> · {record.segment} ·{' '}
-        <span className={record.status === 'VERIFIED' ? 'pill pill-ok' : 'pill pill-warn'}>
+        <span className={'pill pill-' + statusTone[record.status]}>
           {labels[record.status]}
         </span>
       </p>
@@ -106,8 +116,8 @@ function Borrower({ apiBase, catalog, onCase }: {
   }, [apiBase]);
 
   useEffect(() => {
-    onCase(record);
-  }, [record, onCase]);
+    if (!loading) onCase(record);
+  }, [record, loading, onCase]);
 
   async function create() {
     setBusy(true);
@@ -331,7 +341,8 @@ function Reviewer({ apiBase }: { apiBase: string }) {
           <button className="review-case-button" key={item.id} type="button" disabled={busy}
             aria-pressed={record?.id === item.id} onClick={() => void act(() => openCase(item.id))}>
             <strong>{item.name}</strong>
-            <small>{labels[item.status]} · {item.submittedBy ?? item.id.slice(0, 8)}</small>
+            <span className={'pill pill-' + statusTone[item.status]}>{labels[item.status]}</span>
+            <small>{item.submittedBy ?? item.id.slice(0, 8)}</small>
           </button>
         ))}
       </aside>
@@ -358,13 +369,18 @@ function Reviewer({ apiBase }: { apiBase: string }) {
               await refresh();
             });
           }}>
-            <label>Kết quả duyệt
-              <select value={decision} onChange={(event) => setDecision(event.target.value as SampleDecision)}>
-                <option value="REQUEST_INFO">Yêu cầu bổ sung</option>
-                <option value="VERIFY">Xác minh hồ sơ và chứng từ</option>
-                <option value="REJECT">Đánh dấu hồ sơ không hợp lệ</option>
-              </select>
-            </label>
+            <fieldset className="review-decisions">
+              <legend>Kết quả duyệt</legend>
+              <div className="review-decision-grid">
+                {reviewOptions.map((option) => (
+                  <label className={'review-decision tone-' + option.tone} key={option.decision}>
+                    <input type="radio" name="review-decision" value={option.decision}
+                      checked={decision === option.decision} onChange={() => setDecision(option.decision)} />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             {decision === 'VERIFY' && record.requiredDocuments.length > 0 && (
               <fieldset>
                 <legend>Nguồn thu theo tháng</legend>
@@ -403,7 +419,8 @@ function Reviewer({ apiBase }: { apiBase: string }) {
               <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={3}
                 required={decision !== 'VERIFY'} />
             </label>
-            <button type="submit" disabled={busy || (decision !== 'VERIFY' && !note.trim())}>Lưu kết quả duyệt</button>
+            <button type="submit" className={'review-save tone-' + reviewOptions.find((option) => option.decision === decision)?.tone}
+              disabled={busy || (decision !== 'VERIFY' && !note.trim())}>Lưu kết quả duyệt</button>
           </form>
         )}
       </div>

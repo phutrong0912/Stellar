@@ -11,7 +11,14 @@ export function SampleAssessmentCard({ record }: { record: SampleCase | null }) 
       <h2 id="assessment-title">Kết quả tín nhiệm</h2>
       {result ? (
         <>
-          <div className="assessment-score" role="status"><strong>{result.score}/100</strong><span>Hạng {result.grade} · Hồ sơ mẫu đã xác minh</span></div>
+          <div className="assessment-score">
+            <div role="status">
+              <strong>{result.score}<small>/100</small></strong>
+              <span>Điểm tín nhiệm</span>
+            </div>
+            <span className="assessment-grade">Hạng {result.grade}</span>
+            <progress value={result.score} max={100} aria-label="Điểm tín nhiệm trên 100" />
+          </div>
           <p>Điểm dựa trên chứng từ đã duyệt và lịch sử trả nợ đã đối soát. Hạn mức được tính theo dòng tiền còn lại, kỳ hạn và hạng tín nhiệm.</p>
           {repayment && (
             <p>Lịch sử trên nền tảng ghi nhận <strong>{repayment.onTime}/{repayment.due} kỳ đúng hạn</strong>.</p>

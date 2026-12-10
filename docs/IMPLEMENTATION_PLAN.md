@@ -30,6 +30,8 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 
 - Bản thử với SQLite hiện có giữ được ca Xưởng in Mộc. Kiểm tra React qua DOM xác nhận người duyệt mở và thu gọn đủ năm chứng từ mẫu, người vay chuyển được sang trang tín nhiệm riêng. Kiểm tra API trên bản demo tải một ảnh vào mục chứng từ tự đặt tên, gửi hồ sơ và tải đúng nội dung qua phiên người duyệt.
 
+- Kiểm tra giao diện ảnh trên Edge của bản demo, gồm trang vào và trang khoản vay ở 390 px và 1440 px. Kiểm tra DOM xác nhận ba lựa chọn duyệt đổi trạng thái chọn và màu nút lưu tương ứng.
+
 ## Kiểm tra cấp vốn và giải ngân trên Testnet
 
 - Đã build và triển khai Escrow, dùng SAC TVND với hai tài khoản thử nghiệm có trustline riêng. Kịch bản API chạy từ liên kết ví và nộp hồ sơ qua đăng yêu cầu, giữ chỗ, ký cấp vốn và ký nhận. Kiểm tra sổ cái cho thấy vốn đã khóa rời ví lender, vẫn chưa có ở ví borrower cho đến khi giao dịch nhận được xác nhận. Kiểm tra sai vai ở hai bước ký. Báo cáo này xác nhận phần đầu P05. Trả nợ, SBT và nghiệm thu đầy đủ P04–P06 vẫn theo bảng lộ trình.

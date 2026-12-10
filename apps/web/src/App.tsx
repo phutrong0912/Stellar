@@ -49,6 +49,11 @@ export function App() {
   const [sessionError, setSessionError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const [borrowerCase, setBorrowerCase] = useState<SampleCase | null>(null);
+  const [borrowerCaseLoaded, setBorrowerCaseLoaded] = useState(false);
+  const receiveBorrowerCase = useCallback((record: SampleCase | null) => {
+    setBorrowerCase(record);
+    setBorrowerCaseLoaded(true);
+  }, []);
   const updateBorrowerAssessment = useCallback((assessment: SampleAssessment | null) => {
     setBorrowerCase((record) => record ? { ...record, assessment } : record);
   }, []);
@@ -82,6 +87,7 @@ export function App() {
       await fetchJson(API_BASE + '/v1/auth/logout', {});
       setAccount(null);
       setBorrowerCase(null);
+      setBorrowerCaseLoaded(false);
       setRequestedPage('');
       history.replaceState(null, '', location.pathname + location.search);
       window.scrollTo(0, 0);
@@ -125,36 +131,55 @@ export function App() {
   const defaultPage = account?.role === 'BORROWER' && account.walletAddress ? 'ho-so' : pages[0]?.id;
   const activePage = pages.some(({ id }) => id === requestedPage) ? requestedPage : defaultPage;
 
+  const loanTitle = account?.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Khoản vay và trả nợ';
+  const canViewLoans = Boolean(account?.role === 'LENDER' || (account?.walletAddress && borrowerCase?.status === 'VERIFIED'));
+  const loadingBorrowerCase = Boolean(account?.role === 'BORROWER' && account.walletAddress && !borrowerCaseLoaded);
+  const waitingForReview = borrowerCase?.status === 'SUBMITTED';
+  const needsSupplement = borrowerCase?.status === 'NEEDS_INFO';
+
+  if (!account) {
+    return (
+      <main className="container entry-layout" id="main-content">
+        <header className="header entry-hero">
+          <div className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar</div>
+          <div className="entry-hero-copy">
+            <h1>Vay vốn dựa trên<br className="entry-break" /> dòng tiền đã xác minh</h1>
+            <p>Gửi chứng từ để nhận điểm tín nhiệm và hạn mức. Người cho vay tự chọn khoản muốn cấp vốn.</p>
+            <p className="demo-disclosure">Bản thử trên Stellar Testnet · Chứng từ và tài sản mô phỏng</p>
+          </div>
+        </header>
+        <div className="entry-panel">
+          {sessionError && <p role="alert" className="pill pill-err">{sessionError}</p>}
+          {checkingSession ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> : (
+            <AccountPanel apiBase={API_BASE} onSignedIn={(signedIn) => {
+              setSessionError('');
+              setAccount(signedIn);
+            }} />
+          )}
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="container" id="main-content">
-      {!account && <header className="header">
-        <span className="badge">Stellar Testnet · Bản thử</span>
-        <h1>Vay vốn dựa trên dòng tiền đã xác minh</h1>
-        <p>Người vay chứng minh thu nhập hoặc doanh thu để nhận hạn mức tham chiếu. Người cho vay xem kết quả và tự chọn khoản muốn cấp vốn.</p>
-        <p className="demo-disclosure">Dùng chứng từ và tiền mẫu. Ví Testnet dùng để xác minh địa chỉ ở bước đầu.</p>
-      </header>}
-
       {sessionError && <p role="alert" className="pill pill-err">{sessionError}</p>}
-      {checkingSession && <p role="status">Đang kiểm tra phiên đăng nhập…</p>}
-      {!checkingSession && !account && (
-        <AccountPanel apiBase={API_BASE} onSignedIn={(signedIn) => {
-          setSessionError('');
-          setAccount(signedIn);
-        }} />
-      )}
       {account && (
         <header className="card account-bar workspace-header">
           <div>
-            <h1>Stellar · Vay ngang hàng</h1>
-            <span className="pill pill-neutral">{roleLabels[account.role]}</span>
+            <h1 className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar <span className="brand-subtitle">Vay ngang hàng</span></h1>
+            <span className="workspace-network">Testnet</span>
           </div>
           <div>
-            <strong>{account.username}</strong>
+            <div className="workspace-account">
+              <strong>{account.username}</strong>
+              <span>{roleLabels[account.role]}</span>
+            </div>
             <button className="secondary" type="button" disabled={signingOut} onClick={() => void signOut()}>Đăng xuất</button>
           </div>
         </header>
       )}
-      <div className={account ? 'workspace-layout' : undefined}>
+      <div className="workspace-layout">
         {account && (
           <nav className="workspace-nav" aria-label="Khu vực làm việc">
             {pages.map(({ id, label }) => (
@@ -176,7 +201,7 @@ export function App() {
             <>
               <div hidden={activePage !== 'ho-so'}>
                 {account.walletAddress ? (
-                  <SampleOnboarding key={account.id} apiBase={API_BASE} role="BORROWER" onCase={setBorrowerCase} />
+                  <SampleOnboarding key={account.id} apiBase={API_BASE} role="BORROWER" onCase={receiveBorrowerCase} />
                 ) : (
                   <section className="card sample-intake" id="ho-so">
                     <h2>Hồ sơ và chứng từ</h2>
@@ -212,12 +237,25 @@ export function App() {
           )}
           {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
             <section className="card sample-intake" hidden={activePage !== 'yeu-cau-vay'} id="yeu-cau-vay" tabIndex={-1} aria-labelledby="loan-workspace-title">
-              <h2 id="loan-workspace-title">{account.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Khoản vay và trả nợ'}</h2>
-              {account.role === 'LENDER' || (account.walletAddress && borrowerCase?.status === 'VERIFIED') ? (
+              <header className="loan-cover">
+                <h2 id="loan-workspace-title">{loanTitle}</h2>
+                <p>{account.role === 'LENDER' ? 'Xem yêu cầu và chọn khoản muốn cấp vốn.'
+                  : 'Theo dõi yêu cầu, hạn mức và các kỳ trả nợ của bạn.'}</p>
+              </header>
+              {loadingBorrowerCase ? <p role="status">Đang tải hồ sơ…</p> : canViewLoans ? (
                 <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} applicantId={borrowerCase?.applicantId}
                   onAssessment={account.role === 'BORROWER' ? updateBorrowerAssessment : undefined} />
               ) : (
-                <p className="note">Hãy gửi hồ sơ mẫu để người duyệt xác minh. Sau khi duyệt, chọn <strong>Tải lại hồ sơ</strong> ở phần <a href="#ho-so">Hồ sơ</a> để mở chức năng đăng vay.</p>
+                <div className="loan-empty">
+                  <span className="loan-empty-symbol" aria-hidden="true">{waitingForReview ? '◷' : '↗'}</span>
+                  <div>
+                    <h3>{waitingForReview ? 'Hồ sơ đang chờ duyệt' : needsSupplement ? 'Hồ sơ cần bổ sung' : 'Hoàn tất hồ sơ để đăng vay'}</h3>
+                    <p>{waitingForReview ? 'Khi người duyệt xác minh xong, tải lại hồ sơ để mở chức năng đăng vay.'
+                      : needsSupplement ? 'Mở hồ sơ để xem yêu cầu và gửi chứng từ bổ sung.'
+                        : 'Tạo hồ sơ, thêm chứng từ rồi gửi để người duyệt xác minh.'}</p>
+                    <a className="action-link" href="#ho-so">Mở hồ sơ <span aria-hidden="true">→</span></a>
+                  </div>
+                </div>
               )}
             </section>
           )}

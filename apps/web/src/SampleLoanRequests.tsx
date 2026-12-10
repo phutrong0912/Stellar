@@ -37,8 +37,13 @@ function Details({ item }: { item: SampleLoanRequest }) {
   const isTestnet = item.settlementMode === 'TESTNET';
   return (
     <>
-      <p><strong>{money.format(item.principal)} tVND</strong> · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
-      <p>{purposeLabels[item.purpose]} <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' || item.status === 'DISBURSED' || item.status === 'SETTLED' ? 'pill pill-ok' : 'pill pill-neutral'}>{(isTestnet && chainLabels[item.status]) || statusLabels[item.status]}</span></p>
+      <div className="loan-item-heading">
+        <div>
+          <p className="loan-amount">{money.format(item.principal)} <span>tVND</span></p>
+          <p>{purposeLabels[item.purpose]} · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
+        </div>
+        <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' || item.status === 'DISBURSED' || item.status === 'SETTLED' ? 'pill pill-ok' : 'pill pill-neutral'}>{(isTestnet && chainLabels[item.status]) || statusLabels[item.status]}</span>
+      </div>
       {item.riskStatus === 'DEFAULT_REVIEW' && <p><span className="pill pill-err">Đang xem xét nợ xấu</span></p>}
       {item.riskStatus === 'DEFAULTED' && <p><span className="pill pill-err">Đã xác nhận vỡ nợ</span></p>}
       {item.status === 'REFUND_PENDING' && item.refundLimit !== null && (
@@ -322,7 +327,6 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         <button className="secondary" type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
       </div>
       {!overview && !error && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
-      {role === 'BORROWER' && overview && <RepaymentHistory loans={repaymentHistory} />}
       {role === 'BORROWER' && !!overview?.savedLimits.length && (
         <details className="note">
           <summary>Hạn mức đã tính theo kỳ hạn</summary>
@@ -385,7 +389,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         </div>
       )}
       {overview?.mine.filter((item) => !completedIds.has(item.id)).map((item) => (
-        <article key={item.id} className="note">
+        <article key={item.id} className="note loan-item">
           <Details item={item} />
           <RepaymentSchedule item={item} busy={busy} onPay={(installment) => void actChain(item, 'REPAY', installment)} />
           {item.status === 'DISBURSED' && item.settlementMode === 'TESTNET' && item.escrow?.installments.length === item.termMonths && (
@@ -426,7 +430,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
       {role === 'LENDER' && overview && <h3>Yêu cầu đã đăng</h3>}
       {role === 'LENDER' && overview?.marketplace.length === 0 && <p>Chưa có yêu cầu nào.</p>}
       {overview?.marketplace.map((item) => (
-        <article key={item.id} className="note">
+        <article key={item.id} className="note loan-item">
           <p>{item.borrower}</p>
           <Details item={item} />
           {item.belongsToMyIdentity && <p>Đây là yêu cầu của bạn.</p>}
@@ -467,7 +471,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
       ))}
       {!!overview?.lending.length && <h3>Khoản bạn đã cấp vốn</h3>}
       {overview?.lending.map((item) => (
-        <article key={item.id} className="note">
+        <article key={item.id} className="note loan-item">
           <p>{item.borrower}</p>
           <Details item={item} />
           <RepaymentSchedule item={item} busy={busy} />
@@ -483,6 +487,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
           )}
         </article>
       ))}
+      {role === 'BORROWER' && overview && <RepaymentHistory loans={repaymentHistory} />}
     </section>
   );
 }

@@ -77,6 +77,8 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Bản thử Xưởng in Mộc hiển thị nội dung của năm chứng từ giả lập. Giao diện theo vai trò tách hàng chờ, hồ sơ, tín nhiệm, khoản vay và các nghiệp vụ liên quan.
 - Hồ sơ bản thử hỗ trợ tệp PDF, PNG và JPEG theo loại bắt buộc hoặc theo tên người nộp đặt. Tệp lưu mã hóa và tải lại qua quyền chủ hồ sơ hoặc người duyệt.
 
+- Bản trình diễn dùng ảnh minh họa xưởng in, giao diện khoản vay theo trạng thái và ba màu kèm nhãn cho quyết định duyệt.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.
