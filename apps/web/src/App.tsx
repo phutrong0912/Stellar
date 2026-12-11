@@ -227,7 +227,7 @@ export function App() {
           )}
           {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
             <div hidden={activePage !== 'vi'}>
-              <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress}
+              <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress} config={config} active={activePage === walletPage.id}
                 onLinked={(walletAddress) => {
                   setAccount((current) => current?.id === account.id ? { ...current, walletAddress } : current);
                   if (account.role === 'BORROWER') location.hash = 'ho-so';
