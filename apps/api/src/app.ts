@@ -116,6 +116,7 @@ export function createApp({
       settlementMode: config.testnetEscrow ? 'TESTNET' : 'MOCK',
       assetCode: config.assetCode,
       assetSacId: config.assetSacId,
+      ...(config.testnetEscrow ? { assetIssuer: config.testnetEscrow.assetIssuer } : {}),
       decimals: config.assetDecimals,
     };
     res.status(200).json(body);

@@ -169,7 +169,7 @@ export class TestnetEscrowRpc {
     try {
       const tx = await this.transaction(source, this.contract.call(method, ...args), until);
       const prepared = await this.server.prepareTransaction(tx);
-      return { xdr: prepared.toXDR(), hash: prepared.hash().toString('hex') };
+      return { xdr: prepared.toXDR(), hash: prepared.hash().toString('hex'), feeStroops: prepared.fee };
     } catch {
       return fail(409, 'Chưa chuẩn bị được giao dịch. Kiểm tra XLM thử nghiệm, trustline TVND và số dư ví Testnet.');
     }
