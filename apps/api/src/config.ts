@@ -20,6 +20,7 @@ const envSchema = z.object({
   TESTNET_REPUTATION_ORACLE: z.string().default(''),
   REPUTATION_COMMITMENT_KEY: z.string().regex(/^[0-9a-f]{64}$/i).or(z.literal('')).default(''),
   SAMPLE_DOCUMENT_KEY: z.string().regex(/^[0-9a-f]{64}$/i).or(z.literal('')).default(''),
+  RECONCILE_INTERVAL_MS: z.coerce.number().int().min(0).max(3_600_000).default(15_000),
 });
 
 export interface AppConfig {
@@ -35,6 +36,7 @@ export interface AppConfig {
   assetSacId: string | null;
   assetDecimals: number;
   sampleDocumentKey?: Buffer;
+  reconcileIntervalMs: number;
   testnetEscrow: { contractId: string; assetIssuer: string; signerSecret: string } | null;
   testnetReputation?: { contractId: string; oracleSecret: string; commitmentKey: Buffer };
 }
@@ -72,6 +74,7 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     assetSacId: testnet ? new Asset('TVND', parsed.TESTNET_TVND_ISSUER).contractId(Networks.TESTNET) : parsed.ASSET_SAC_ID || null,
     assetDecimals: testnet ? 7 : parsed.ASSET_DECIMALS,
     sampleDocumentKey: parsed.SAMPLE_DOCUMENT_KEY ? Buffer.from(parsed.SAMPLE_DOCUMENT_KEY, 'hex') : undefined,
+    reconcileIntervalMs: parsed.RECONCILE_INTERVAL_MS,
     testnetReputation: useReputation ? {
       contractId: parsed.REPUTATION_CONTRACT_ID, oracleSecret: parsed.TESTNET_REPUTATION_ORACLE,
       commitmentKey: Buffer.from(parsed.REPUTATION_COMMITMENT_KEY, 'hex'),
