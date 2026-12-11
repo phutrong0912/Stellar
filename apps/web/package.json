@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 3000",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "dev": "vite --configLoader native",
+    "build": "tsc -p tsconfig.json --noEmit && vite build --configLoader native",
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@stellar-p2p/shared": "*",
+    "@stellar/freighter-api": "6.0.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

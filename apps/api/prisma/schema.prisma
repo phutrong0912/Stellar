@@ -20,3 +20,302 @@ model Deployment {
   active               Boolean  @default(true)
   createdAt            DateTime @default(now())
 }
+
+// Local fixtures for the intake flow. They are independent of real KYC and scoring.
+model Account {
+  id           String           @id @default(uuid())
+  username     String           @unique
+  passwordHash String
+  role         String
+  riskManager  Boolean          @default(false)
+  walletAddress String?          @unique
+  createdAt    DateTime         @default(now())
+  sessions     AccountSession[]
+  intakeCase   SampleIntakeCase?
+  walletChallenge WalletChallenge?
+  defaultReviews SampleDefaultDecision[] @relation("DefaultReviewer")
+  defaultApprovals SampleDefaultDecision[] @relation("DefaultApprover")
+  reserveApprovals SampleReserveClaim[]
+  reserveBatches SampleReserveBatch[]
+}
+
+model WalletChallenge {
+  accountId String   @id
+  nonce     String
+  address   String
+  message   String
+  expiresAt DateTime
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model AccountSession {
+  tokenHash String   @id
+  accountId String
+  expiresAt DateTime
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+model SampleIntakeCase {
+  id                      String                 @id @default(uuid())
+  ownerTokenHash          String                 @unique
+  accountId               String?                @unique
+  account                 Account?               @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  applicantId             String
+  assessmentPolicy        String?
+  incomeEvidence          String?
+  name                    String
+  segment                 String
+  status                  String                 @default("DRAFT")
+  version                 Int                    @default(1)
+  supplementRequiredSince Int?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  documents               SampleIntakeDocument[]
+  events                  SampleIntakeEvent[]
+  loanRequests            SampleLoanRequest[] @relation("BorrowerRequests")
+  loanLimits              SampleLoanLimit[]
+  reservations           SampleLoanRequest[] @relation("LenderReservations")
+  funding                 SampleLoanFunding[]
+  testnetFunding          TestnetEscrow[]
+}
+
+model SampleLoanLimit {
+  borrowerCaseId String
+  termMonths     Int
+  estimatedLimit Int?
+  score          Int
+  grade          String
+  calculatedAt   DateTime
+  borrower       SampleIntakeCase @relation(fields: [borrowerCaseId], references: [id], onDelete: Cascade)
+
+  @@id([borrowerCaseId, termMonths])
+}
+
+model SampleIntakeDocument {
+  id           String           @id @default(uuid())
+  caseId       String
+  templateId   String
+  title        String
+  source       String
+  period       String
+  status       String           @default("PENDING")
+  addedVersion Int
+  intakeCase   SampleIntakeCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  attachment   SampleDocumentAttachment?
+
+  @@unique([caseId, addedVersion])
+}
+
+model SampleDocumentAttachment {
+  documentId  String               @id
+  fileName    String
+  contentType String
+  encrypted   Bytes
+  document    SampleIntakeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model SampleIntakeEvent {
+  id         String           @id @default(uuid())
+  caseId     String
+  version    Int
+  actor      String
+  action     String
+  note       String?
+  createdAt  DateTime         @default(now())
+  intakeCase SampleIntakeCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, version])
+}
+
+model SampleLoanRequest {
+  id                    String           @id @default(uuid())
+  borrowerCaseId        String
+  clientRequestId       String
+  activeBorrowerKey     String?          @unique
+  status                String           @default("DRAFT")
+  settlementMode        String           @default("MOCK")
+  version               Int              @default(1)
+  purpose               String
+  principal             Int
+  termMonths            Int
+  annualRateBps         Int
+  refundLimit           Int?
+  publishedAt           DateTime?
+  fundingDeadline       DateTime?
+  reservedByCaseId      String?
+  reservedAt            DateTime?
+  reservationDeadline   DateTime?
+  createdAt             DateTime         @default(now())
+  borrower              SampleIntakeCase @relation("BorrowerRequests", fields: [borrowerCaseId], references: [id])
+  reservedBy            SampleIntakeCase? @relation("LenderReservations", fields: [reservedByCaseId], references: [id])
+
+  funding               SampleLoanFunding?
+  escrow                TestnetEscrow?
+  defaultDecision       SampleDefaultDecision?
+  reserveClaim          SampleReserveClaim?
+  reservationAttempts   SampleReservationAttempt[]
+  prepaymentRevisions   SamplePrepaymentRevision[]
+  restructureProposals  SampleRestructureProposal[]
+
+  @@unique([borrowerCaseId, clientRequestId])
+  @@index([status, fundingDeadline])
+}
+
+model SampleRestructureProposal {
+  id                    String @id @default(uuid())
+  requestId             String
+  clientRequestId       String
+  activeKey             String? @unique
+  ledgerFingerprint     String
+  kind                  String
+  note                  String
+  scheduleBefore        String
+  scheduleProposed      String
+  historyAtProposal     String
+  historyAtApplication String?
+  proposedAt            DateTime
+  borrowerConfirmedAt   DateTime?
+  lenderConfirmedAt     DateTime?
+  managerConfirmedAt    DateTime?
+  managerAccountId      String?
+  appliedAt             DateTime?
+  appliedRevision       Int?
+  supersededAt          DateTime?
+  loan                  SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, clientRequestId])
+  @@unique([requestId, appliedRevision])
+  @@index([requestId, proposedAt])
+}
+
+model SamplePrepaymentRevision {
+  requestId       String
+  version         Int
+  clientRequestId String?
+  scheduleData    String
+  paymentData     String?
+  createdAt       DateTime @default(now())
+  request         SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, version])
+  @@unique([requestId, clientRequestId])
+}
+
+model SampleReservationAttempt {
+  requestId  String
+  lenderKey  String
+  reservedAt DateTime
+  request    SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, lenderKey])
+}
+
+model SampleDefaultDecision {
+  requestId            String            @id
+  reviewedById         String
+  reviewVersion        Int
+  reviewedAt           DateTime
+  reviewNote           String
+  confirmedById        String?
+  confirmedAt          DateTime?
+  confirmationNote     String?
+  confirmedPrincipal   Int?
+  confirmedOverdueDays Int?
+  loan                 SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  reviewer             Account           @relation("DefaultReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  approver             Account?          @relation("DefaultApprover", fields: [confirmedById], references: [id], onDelete: Restrict)
+}
+
+model SampleReserveFund {
+  id      Int @id
+  balance Int
+}
+
+model SampleReserveClaim {
+  requestId        String @id
+  month            String
+  approvedAt       DateTime
+  approvedById     String
+  approvedPrincipal Int
+  paidAmount       Int?
+  principalAtPayout Int?
+  batchMonth       String?
+  loan             SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  approver         Account @relation(fields: [approvedById], references: [id], onDelete: Restrict)
+  batch            SampleReserveBatch? @relation(fields: [batchMonth], references: [month], onDelete: Restrict)
+
+  @@index([month, batchMonth])
+}
+
+model SampleReserveBatch {
+  month         String @id
+  paidAt        DateTime
+  paidById      String
+  balanceBefore Int
+  balanceAfter  Int
+  executor      Account @relation(fields: [paidById], references: [id], onDelete: Restrict)
+  claims        SampleReserveClaim[]
+}
+
+model TestnetEscrow {
+  requestId       String           @id
+  loanKey         String           @unique
+  contractId      String
+  lenderCaseId    String
+  lenderAddress   String
+  borrowerAddress String
+  offerHash       String
+  fundedAt        DateTime?
+  acceptUntil     DateTime?
+  disbursedAt     DateTime?
+  refundedAt      DateTime?
+  settledAt       DateTime?
+  fundHash        String?
+  disburseHash    String?
+  refundHash      String?
+  pendingHash     String?
+  pendingAction   String?
+  pendingUntil    DateTime?
+  pendingInstallment Int?
+  request         SampleLoanRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  lender          SampleIntakeCase @relation(fields: [lenderCaseId], references: [id], onDelete: Restrict)
+  installments    TestnetInstallment[]
+
+  @@index([lenderCaseId])
+}
+
+model TestnetInstallment {
+  requestId       String
+  number          Int
+  principal       Int
+  interest        Int
+  paidAt          DateTime?
+  transactionHash String?
+  escrow          TestnetEscrow @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
+
+  @@id([requestId, number])
+}
+
+model SampleFundingWallet {
+  applicantId String @id
+  available   Int
+  funding     SampleLoanFunding[]
+}
+
+model SampleLoanFunding {
+  requestId            String @id
+  lenderCaseId         String
+  lenderApplicantId    String
+  principal            Int
+  fundedAt             DateTime
+  confirmationDeadline DateTime
+  refundedAt           DateTime?
+  request              SampleLoanRequest @relation(fields: [requestId], references: [id])
+  lender               SampleIntakeCase @relation(fields: [lenderCaseId], references: [id])
+  wallet               SampleFundingWallet @relation(fields: [lenderApplicantId], references: [applicantId])
+
+  @@index([lenderCaseId])
+  @@index([confirmationDeadline])
+}

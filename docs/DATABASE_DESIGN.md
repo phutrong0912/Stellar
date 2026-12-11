@@ -47,3 +47,15 @@ erDiagram
 
 - Chạy `npm run db:studio` để mở giao diện bảng dữ liệu trực quan trên trình duyệt.
 - Không xóa cascade từ `users` sang các bảng tài chính (`loans`, `repayments`, `audit_events`) để giữ toàn vẹn lịch sử đối soát.
+
+## Dữ liệu hồ sơ mẫu
+
+`SampleIntakeCase`, `SampleIntakeDocument` và `SampleIntakeEvent` là ba bảng SQLite dành cho quy trình mẫu. Hồ sơ lưu mã băm của mã truy cập người nộp. Chứng từ lưu ảnh chụp thông tin danh mục mẫu ở thời điểm đính kèm, gồm tiêu đề, nguồn và kỳ. Lịch sử mỗi phiên bản lưu hành động, vai trò và lý do mẫu. Khi nộp lại cùng loại chứng từ sau yêu cầu bổ sung, bản trước được giữ với trạng thái `SUPERSEDED`.
+
+## Yêu cầu vay mẫu
+
+`SampleLoanRequest` lưu điều khoản, phiên lập bản nháp, định danh đang có yêu cầu đã đăng, phiên giữ chỗ, các mốc thời hạn và phiên bản trạng thái. Khóa duy nhất theo `activeBorrowerKey` ngăn đăng trùng giữa hai phiên của cùng định danh. Bản nháp chưa có khóa này. Hủy hoặc hết hạn giải phóng khóa. Đăng, giữ chỗ và xử lý hết hạn dùng giao dịch SQLite và điều kiện phiên bản.
+
+## Khóa vốn mẫu
+
+`SampleFundingWallet` lưu số dư mô phỏng dùng chung theo định danh mẫu. `SampleLoanFunding` ghi một lần khóa vốn cho mỗi yêu cầu vay, đồng thời lưu phiên đã khóa, số gốc, hạn xác nhận và thời điểm hoàn. Cập nhật trạng thái, số dư và bản ghi khóa/hoàn thực hiện trong cùng một giao dịch. Các bảng này độc lập với dữ liệu tài sản Stellar.

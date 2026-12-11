@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Asset, Networks, StrKey } from '@stellar/stellar-sdk';
 import type { StellarNetwork } from '@stellar-p2p/shared';
 
 const envSchema = z.object({
@@ -13,6 +14,12 @@ const envSchema = z.object({
   ASSET_CODE: z.string().min(1).max(12).default('USDC'),
   ASSET_SAC_ID: z.string().optional().default(''),
   ASSET_DECIMALS: z.coerce.number().int().min(0).max(18).default(7),
+  SETTLEMENT_MODE: z.enum(['MOCK', 'TESTNET']).default('MOCK'),
+  TESTNET_TVND_ISSUER: z.string().default(''),
+  TESTNET_ESCROW_SIGNER: z.string().default(''),
+  TESTNET_REPUTATION_ORACLE: z.string().default(''),
+  REPUTATION_COMMITMENT_KEY: z.string().regex(/^[0-9a-f]{64}$/i).or(z.literal('')).default(''),
+  SAMPLE_DOCUMENT_KEY: z.string().regex(/^[0-9a-f]{64}$/i).or(z.literal('')).default(''),
 });
 
 export interface AppConfig {
@@ -27,6 +34,9 @@ export interface AppConfig {
   assetCode: string;
   assetSacId: string | null;
   assetDecimals: number;
+  sampleDocumentKey?: Buffer;
+  testnetEscrow: { contractId: string; assetIssuer: string; signerSecret: string } | null;
+  testnetReputation?: { contractId: string; oracleSecret: string; commitmentKey: Buffer };
 }
 
 export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -36,6 +46,17 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(
       `Unsupported STELLAR_NETWORK="${parsed.STELLAR_NETWORK}". Only TESTNET is permitted in MVP/demo environments.`
     );
+  }
+  const testnet = parsed.SETTLEMENT_MODE === 'TESTNET';
+  if (testnet && (!StrKey.isValidContract(parsed.ESCROW_CONTRACT_ID) ||
+      !StrKey.isValidEd25519PublicKey(parsed.TESTNET_TVND_ISSUER) ||
+      !StrKey.isValidEd25519SecretSeed(parsed.TESTNET_ESCROW_SIGNER))) {
+    throw new Error('Cần cấu hình hợp đồng, tổ chức phát hành TVND và khóa xác thực riêng cho Stellar Testnet.');
+  }
+  const useReputation = Boolean(parsed.TESTNET_REPUTATION_ORACLE || parsed.REPUTATION_COMMITMENT_KEY);
+  if (useReputation && (!testnet || !StrKey.isValidContract(parsed.REPUTATION_CONTRACT_ID) ||
+      !StrKey.isValidEd25519SecretSeed(parsed.TESTNET_REPUTATION_ORACLE) || !parsed.REPUTATION_COMMITMENT_KEY)) {
+    throw new Error('Chứng thực tín nhiệm cần chế độ Testnet, ID registry, ví Oracle và khóa mã băm riêng.');
   }
 
   return {
@@ -47,8 +68,18 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     stellarHorizonUrl: parsed.STELLAR_HORIZON_URL,
     reputationContractId: parsed.REPUTATION_CONTRACT_ID || null,
     escrowContractId: parsed.ESCROW_CONTRACT_ID || null,
-    assetCode: parsed.ASSET_CODE,
-    assetSacId: parsed.ASSET_SAC_ID || null,
-    assetDecimals: parsed.ASSET_DECIMALS,
+    assetCode: testnet ? 'TVND' : parsed.ASSET_CODE,
+    assetSacId: testnet ? new Asset('TVND', parsed.TESTNET_TVND_ISSUER).contractId(Networks.TESTNET) : parsed.ASSET_SAC_ID || null,
+    assetDecimals: testnet ? 7 : parsed.ASSET_DECIMALS,
+    sampleDocumentKey: parsed.SAMPLE_DOCUMENT_KEY ? Buffer.from(parsed.SAMPLE_DOCUMENT_KEY, 'hex') : undefined,
+    testnetReputation: useReputation ? {
+      contractId: parsed.REPUTATION_CONTRACT_ID, oracleSecret: parsed.TESTNET_REPUTATION_ORACLE,
+      commitmentKey: Buffer.from(parsed.REPUTATION_COMMITMENT_KEY, 'hex'),
+    } : undefined,
+    testnetEscrow: testnet ? {
+      contractId: parsed.ESCROW_CONTRACT_ID,
+      assetIssuer: parsed.TESTNET_TVND_ISSUER,
+      signerSecret: parsed.TESTNET_ESCROW_SIGNER,
+    } : null,
   };
 }

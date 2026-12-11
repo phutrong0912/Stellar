@@ -5,10 +5,20 @@ import type {
   ReadyResponse,
   StellarConfigResponse,
 } from '@stellar-p2p/shared';
+import type { PrismaClient } from '@prisma/client';
+import { sampleOnboardingRouter } from './sampleOnboarding.js';
+import { accountRouter } from './accounts.js';
+import { walletRouter } from './wallet.js';
+import { TestnetEscrowRpc } from './testnetEscrowRpc.js';
+import { TestnetLoanEscrow } from './testnetLoanEscrow.js';
+import { TestnetReputation } from './testnetReputation.js';
 import type { AppConfig } from './config.js';
 
 export interface AppDependencies {
   config: AppConfig;
+  sampleDb?: PrismaClient;
+  sampleLoanClock?: () => Date;
+  legacySampleReviewerToken?: string;
   checkDb: () => Promise<{ ok: boolean; error?: string }>;
   checkRpc: () => Promise<{
     ok: boolean;
@@ -35,7 +45,7 @@ function buildAllowedOrigins(webOrigin: string): string[] {
   return Array.from(origins);
 }
 
-export function createApp({ config, checkDb, checkRpc }: AppDependencies): Express {
+export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock, legacySampleReviewerToken }: AppDependencies): Express {
   const app = express();
   const allowedOrigins = buildAllowedOrigins(config.webOrigin);
 
@@ -80,12 +90,36 @@ export function createApp({ config, checkDb, checkRpc }: AppDependencies): Expre
       horizonUrl: config.stellarHorizonUrl,
       reputationContractId: config.reputationContractId,
       escrowContractId: config.escrowContractId,
+      settlementMode: config.testnetEscrow ? 'TESTNET' : 'MOCK',
       assetCode: config.assetCode,
       assetSacId: config.assetSacId,
       decimals: config.assetDecimals,
     };
     res.status(200).json(body);
   });
+
+  if (sampleDb) {
+    app.use(['/v1/auth', '/v1/wallet', '/v1/sample-onboarding'], (req, res, next) => {
+      const origin = req.get('Origin');
+      if (req.method === 'POST' && origin && !allowedOrigins.includes(origin)) {
+        res.status(403).json({ message: 'Nguồn gửi yêu cầu không hợp lệ.' });
+        return;
+      }
+      next();
+    });
+    app.use('/v1/auth', accountRouter(sampleDb));
+    app.use('/v1/wallet', walletRouter(sampleDb, config.webOrigin));
+    const deployment = config.testnetEscrow;
+    const registry = config.testnetReputation;
+    const reputation = registry ? new TestnetReputation(sampleDb, config.stellarRpcUrl,
+      registry.contractId, registry.oracleSecret, registry.commitmentKey) : undefined;
+    const escrow = deployment ? new TestnetLoanEscrow(sampleDb,
+      new TestnetEscrowRpc(config.stellarRpcUrl, deployment.contractId, deployment.assetIssuer,
+        deployment.signerSecret, registry?.contractId),
+      reputation) : undefined;
+    app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken,
+      escrow, config.sampleDocumentKey, reputation));
+  }
 
   return app;
 }

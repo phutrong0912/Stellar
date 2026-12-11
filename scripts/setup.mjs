@@ -1,19 +1,21 @@
 import { execSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prismaProcessEnv } from './prisma-env.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
 function run(command) {
   console.log(`\n> ${command}`);
-  execSync(command, { cwd: rootDir, stdio: 'inherit' });
+  execSync(command, { cwd: rootDir, env: commandEnv, stdio: 'inherit' });
 }
 
 const majorNode = Number.parseInt(process.versions.node.split('.')[0] ?? '0', 10);
-if (majorNode < 20) {
-  console.error(`[Setup] Cần Node.js >= 20. Phiên bản hiện tại: ${process.versions.node}`);
+if (majorNode < 22) {
+  console.error(`[Setup] Cần Node.js >= 22. Phiên bản hiện tại: ${process.versions.node}`);
   process.exit(1);
 }
 
@@ -27,8 +29,17 @@ if (!fs.existsSync(envPath)) {
 }
 
 const storageDir = path.join(rootDir, 'storage', 'documents');
+const envContent = fs.readFileSync(envPath, 'utf8');
+if (!process.env.SAMPLE_DOCUMENT_KEY && !/^SAMPLE_DOCUMENT_KEY[ \t]*=[ \t]*[^\s#]/m.test(envContent)) {
+  fs.appendFileSync(envPath, `\nSAMPLE_DOCUMENT_KEY=${randomBytes(32).toString('hex')}\n`);
+}
 fs.mkdirSync(storageDir, { recursive: true });
 console.log('[Setup] Đã chuẩn bị thư mục lưu chứng từ cách ly: storage/documents');
+
+const commandEnv = prismaProcessEnv(process.env, rootDir);
+if (commandEnv !== process.env) {
+  console.log('[Setup] Dùng thư mục tạm cục bộ storage/prisma-tmp cho Prisma.');
+}
 
 if (!fs.existsSync(path.join(rootDir, 'node_modules'))) {
   run('npm install');

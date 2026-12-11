@@ -56,6 +56,7 @@ export interface StellarConfigResponse {
   horizonUrl: string;
   reputationContractId: string | null;
   escrowContractId: string | null;
+  settlementMode: 'MOCK' | 'TESTNET';
   assetCode: string;
   assetSacId: string | null;
   decimals: number;

@@ -8,10 +8,11 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "auth:create-reviewer": "npm --workspace=@stellar-p2p/api run auth:create-reviewer --",
     "dev": "concurrently -n API,WEB -c cyan,green \"npm --workspace=@stellar-p2p/api run dev\" \"npm --workspace=@stellar-p2p/web run dev\"",
     "build": "npm --workspace=@stellar-p2p/shared run build && npm --workspace=@stellar-p2p/api run build && npm --workspace=@stellar-p2p/web run build",
     "lint": "npm --workspace=@stellar-p2p/shared run lint && npm --workspace=@stellar-p2p/api run lint && npm --workspace=@stellar-p2p/web run lint",

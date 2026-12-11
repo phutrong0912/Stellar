@@ -1,57 +1,102 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  buildEqualInstallmentSchedule,
-  decimalToSmallestUnit,
-  DEFAULT_TEST_POLICY,
-  evaluateCreditScore,
-  formatSmallestUnit,
+  type Account,
+  type SampleCase,
+  type SampleAssessment,
   type ReadyResponse,
   type StellarConfigResponse,
-  type VerifiedEvidenceInput,
 } from '@stellar-p2p/shared';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:3001';
+import { AccountPanel, roleLabels } from './AccountPanel.js';
+import { SampleOnboarding } from './SampleOnboarding.js';
+import { SampleLoanRequests } from './SampleLoanRequests.js';
+import { SampleDefaultReviews } from './SampleDefaultReviews.js';
+import { SampleReserveFund } from './SampleReserveFund.js';
+import { SampleRestructuring } from './SampleRestructuring.js';
+import { SampleAssessmentCard } from './SampleAssessmentCard.js';
+import { WalletPanel } from './WalletPanel.js';
+import { SampleTools } from './SampleTools.js';
+import { WorkspaceCover } from './WorkspaceCover.js';
+import { fetchJson, message, RequestError } from './sampleApi.js';
 
-const SAMPLE_EVIDENCES: VerifiedEvidenceInput[] = [
-  {
-    id: 'bill-elec-1',
-    sourceType: 'ELECTRICITY',
-    obligationFingerprint: 'evn-2026-08',
-    dueAt: '2026-08-15T00:00:00Z',
-    paidAt: '2026-08-12T00:00:00Z',
-    verificationStatus: 'VERIFIED',
-    consentActive: true,
-  },
-  {
-    id: 'bill-water-1',
-    sourceType: 'WATER',
-    obligationFingerprint: 'sawaco-2026-09',
-    dueAt: '2026-09-15T00:00:00Z',
-    paidAt: '2026-09-14T00:00:00Z',
-    verificationStatus: 'VERIFIED',
-    consentActive: true,
-  },
-  {
-    id: 'bill-tuition-1',
-    sourceType: 'TUITION',
-    obligationFingerprint: 'uni-hk1-2026',
-    dueAt: '2026-09-20T00:00:00Z',
-    paidAt: '2026-09-18T00:00:00Z',
-    verificationStatus: 'VERIFIED',
-    consentActive: true,
-  },
-];
+const configuredBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const loopback = /^(?:localhost|127\.0\.0\.1)$/;
+const API_BASE = loopback.test(location.hostname)
+  ? configuredBase.replace(/^http:\/\/(?:localhost|127\.0\.0\.1)(?=:)/, 'http://' + location.hostname)
+  : configuredBase;
+
+const walletPage = { id: 'vi', label: 'Ví Testnet' };
+const loanPage = { id: 'yeu-cau-vay', label: 'Khoản vay và trả nợ' };
+const restructuringPage = { id: 'co-cau-no', label: 'Cơ cấu nợ' };
+const defaultReviewPage = { id: 'no-xau', label: 'Xem xét nợ xấu' };
+const workspacePages = {
+  BORROWER: [walletPage, { id: 'ho-so', label: 'Hồ sơ và chứng từ' },
+    { id: 'ket-qua', label: 'Kết quả tín nhiệm' }, loanPage, restructuringPage,
+    { id: 'tinh-thu', label: 'Tình huống tính thử' }],
+  LENDER: [{ ...loanPage, label: 'Cấp vốn mẫu' }, restructuringPage, walletPage],
+  REVIEWER: [{ id: 'ho-so', label: 'Hàng chờ duyệt hồ sơ' }, defaultReviewPage],
+  RISK_MANAGER: [defaultReviewPage, { id: 'quy-du-phong', label: 'Quỹ dự phòng' }, restructuringPage],
+};
+const supportPage = { id: 'ky-thuat', label: 'Trạng thái kỹ thuật' };
 
 export function App() {
+  const [requestedPage, setRequestedPage] = useState(() => location.hash.slice(1));
   const [ready, setReady] = useState<ReadyResponse | null>(null);
   const [config, setConfig] = useState<StellarConfigResponse | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+  const [borrowerCase, setBorrowerCase] = useState<SampleCase | null>(null);
+  const [borrowerCaseLoaded, setBorrowerCaseLoaded] = useState(false);
+  const receiveBorrowerCase = useCallback((record: SampleCase | null) => {
+    setBorrowerCase(record);
+    setBorrowerCaseLoaded(true);
+  }, []);
+  const updateBorrowerAssessment = useCallback((assessment: SampleAssessment | null) => {
+    setBorrowerCase((record) => record ? { ...record, assessment } : record);
+  }, []);
 
-  const [principalInput, setPrincipalInput] = useState('50');
-  const [ratePercent, setRatePercent] = useState('12');
-  const [termDays, setTermDays] = useState('90');
-  const [installmentCount, setInstallmentCount] = useState('3');
-  const [verifiedCount, setVerifiedCount] = useState(3);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchJson<Account>(API_BASE + '/v1/auth/me', undefined, controller.signal)
+      .then(setAccount)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted && !(error instanceof RequestError && error.status === 401)) {
+          setSessionError(message(error));
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setCheckingSession(false); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setRequestedPage(location.hash.slice(1));
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  async function signOut() {
+    setSigningOut(true);
+    setSessionError('');
+    try {
+      await fetchJson(API_BASE + '/v1/auth/logout', {});
+      setAccount(null);
+      setBorrowerCase(null);
+      setBorrowerCaseLoaded(false);
+      setRequestedPage('');
+      history.replaceState(null, '', location.pathname + location.search);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      setSessionError(message(error));
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -82,219 +127,188 @@ export function App() {
     };
   }, []);
 
-  const scheduleResult = useMemo(() => {
-    try {
-      const principal = decimalToSmallestUnit(principalInput);
-      const rateBps = Math.round(Number(ratePercent) * 100);
-      const days = Number.parseInt(termDays, 10);
-      const count = Number.parseInt(installmentCount, 10);
-      return {
-        data: buildEqualInstallmentSchedule({
-          principal,
-          rateBps,
-          termDays: days,
-          installmentCount: count,
-        }),
-        error: null,
-      };
-    } catch (err) {
-      return {
-        data: null,
-        error: err instanceof Error ? err.message : 'Tham số chưa hợp lệ',
-      };
-    }
-  }, [principalInput, ratePercent, termDays, installmentCount]);
+  const pages = account ? [...workspacePages[account.role], supportPage] : [];
+  const defaultPage = account?.role === 'BORROWER' && account.walletAddress ? 'ho-so' : pages[0]?.id;
+  const activePage = pages.some(({ id }) => id === requestedPage) ? requestedPage : defaultPage;
 
-  const scoringDemo = useMemo(() => {
-    const subset = SAMPLE_EVIDENCES.slice(0, verifiedCount);
-    return evaluateCreditScore(subset, DEFAULT_TEST_POLICY);
-  }, [verifiedCount]);
+  const loanTitle = account?.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Khoản vay và trả nợ';
+  const canViewLoans = Boolean(account?.role === 'LENDER' || (account?.walletAddress && borrowerCase?.status === 'VERIFIED'));
+  const loadingBorrowerCase = Boolean(account?.role === 'BORROWER' && account.walletAddress && !borrowerCaseLoaded);
+  const waitingForReview = borrowerCase?.status === 'SUBMITTED';
+  const needsSupplement = borrowerCase?.status === 'NEEDS_INFO';
 
-  return (
-    <main className="container">
-      <header className="header">
-        <h1>Nền tảng P2P Micro Lending — Stellar Testnet</h1>
-        <p>
-          Chuyển hóa lịch sử thanh toán điện, nước, học phí thành Điểm tín nhiệm On-chain
-          (SBT) và giải ngân tự động qua Soroban Escrow.
-        </p>
-        <span className="badge">Non-custodial · Hybrid Off-chain/On-chain · Zero-Docker Dev</span>
-      </header>
-
-      <section className="grid">
-        <div className="card">
-          <h2>1. Trạng thái hệ thống (P01)</h2>
-          {apiError ? (
-            <p className="pill pill-err">API chưa sẵn sàng: {apiError}</p>
-          ) : !ready ? (
-            <p>Đang kiểm tra kết nối...</p>
-          ) : (
-            <div>
-              <div className="status-row">
-                <span>Cơ sở dữ liệu SQLite (Prisma)</span>
-                <span className={`pill ${ready.checks.database.ok ? 'pill-ok' : 'pill-err'}`}>
-                  {ready.checks.database.ok ? 'Kết nối tốt' : 'Lỗi DB'}
-                </span>
-              </div>
-              <div className="status-row">
-                <span>Stellar Testnet RPC</span>
-                <span className={`pill ${ready.checks.stellarRpc.ok ? 'pill-ok' : 'pill-warn'}`}>
-                  {ready.checks.stellarRpc.ok
-                    ? `Ledger #${ready.checks.stellarRpc.latestLedger ?? '-'}`
-                    : ready.checks.stellarRpc.error ?? 'Chưa kết nối'}
-                </span>
-              </div>
-              <div className="status-row">
-                <span>Mạng giao dịch</span>
-                <span className="mono">{config?.network ?? 'TESTNET'}</span>
-              </div>
-              <div className="status-row">
-                <span>Tài sản thử nghiệm</span>
-                <span className="mono">
-                  {config?.assetCode ?? 'USDC'} ({config?.decimals ?? 7} số lẻ)
-                </span>
-              </div>
-            </div>
+  if (!account) {
+    return (
+      <main className="container entry-layout" id="main-content">
+        <header className="header entry-hero">
+          <div className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar</div>
+          <div className="entry-hero-copy">
+            <h1>Vay ngang hàng<br className="entry-break" /> dựa trên dòng tiền</h1>
+            <p>Người vay xác minh dòng tiền để nhận điểm tín nhiệm và hạn mức. Người cho vay chọn khoản muốn cấp vốn.</p>
+            <p className="demo-disclosure">Bản thử trên Stellar Testnet · Chứng từ và tài sản mô phỏng</p>
+          </div>
+        </header>
+        <div className="entry-panel">
+          {sessionError && <p role="alert" className="pill pill-err">{sessionError}</p>}
+          {checkingSession ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> : (
+            <AccountPanel apiBase={API_BASE} onSignedIn={(signedIn) => {
+              setSessionError('');
+              setAccount(signedIn);
+            }} />
           )}
         </div>
+      </main>
+    );
+  }
 
-        <div className="card">
-          <h2>2. Thử nghiệm Chấm điểm Tín nhiệm (Fintech)</h2>
-          <label>
-            Số hóa đơn điện/nước/học phí đã xác minh ({verifiedCount}/3):
-            <input
-              type="range"
-              min={0}
-              max={3}
-              value={verifiedCount}
-              onChange={(e) => setVerifiedCount(Number(e.target.value))}
-            />
-          </label>
-          <div style={{ marginTop: 12 }}>
-            <div className="status-row">
-              <span>Trạng thái</span>
-              <span
-                className={`pill ${
-                  scoringDemo.outcome === 'ELIGIBLE' ? 'pill-ok' : 'pill-warn'
-                }`}
-              >
-                {scoringDemo.outcome}
-              </span>
-            </div>
-            <div className="status-row">
-              <span>Điểm / Hạng SBT</span>
-              <strong>
-                {scoringDemo.score ?? 'Chưa cấp'} ({scoringDemo.band})
-              </strong>
-            </div>
-            <div className="status-row">
-              <span>Hạn mức vay tối đa</span>
-              <span className="mono">
-                {scoringDemo.maxAmount
-                  ? `${formatSmallestUnit(scoringDemo.maxAmount)} USDC`
-                  : 'Bị chặn (thiếu bằng chứng)'}
-              </span>
-            </div>
-            <div className="status-row">
-              <span>Mã lý do</span>
-              <span className="mono">{scoringDemo.reasonCodes.join(', ')}</span>
-            </div>
+  return (
+    <main className="container" id="main-content">
+      {sessionError && <p role="alert" className="pill pill-err">{sessionError}</p>}
+      {account && (
+        <header className="card account-bar workspace-header">
+          <div>
+            <h1 className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar <span className="brand-subtitle">Vay ngang hàng</span></h1>
+            {config && <span className="workspace-network">{config.settlementMode === 'TESTNET' ? 'Vốn Testnet' : 'Vốn mô phỏng'}</span>}
           </div>
-        </div>
-      </section>
-
-      <section className="card" style={{ marginBottom: 24 }}>
-        <h2>3. Mô phỏng Lãi đơn & Lịch trả nợ (Khớp số nguyên Soroban)</h2>
-        <div className="form-grid">
-          <label>
-            Số tiền vay (USDC)
-            <input
-              value={principalInput}
-              onChange={(e) => setPrincipalInput(e.target.value)}
-            />
-          </label>
-          <label>
-            Lãi suất (%/năm)
-            <input
-              value={ratePercent}
-              onChange={(e) => setRatePercent(e.target.value)}
-            />
-          </label>
-          <label>
-            Thời hạn (ngày)
-            <input
-              value={termDays}
-              onChange={(e) => setTermDays(e.target.value)}
-            />
-          </label>
-          <label>
-            Số kỳ trả
-            <input
-              value={installmentCount}
-              onChange={(e) => setInstallmentCount(e.target.value)}
-            />
-          </label>
-        </div>
-
-        {scheduleResult.error ? (
-          <p className="pill pill-err">{scheduleResult.error}</p>
-        ) : (
-          scheduleResult.data && (
-            <>
-              <div className="note">
-                Tổng lãi cố định:{' '}
-                <strong>{formatSmallestUnit(scheduleResult.data.totalInterest)} USDC</strong> ·
-                Tổng phải trả:{' '}
-                <strong>{formatSmallestUnit(scheduleResult.data.totalRepayable)} USDC</strong>{' '}
-                (Đơn vị nhỏ nhất: <span className="mono">{scheduleResult.data.totalRepayable}</span>)
-              </div>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Kỳ</th>
-                    <th>Ngày thứ</th>
-                    <th>Gốc (USDC)</th>
-                    <th>Lãi (USDC)</th>
-                    <th>Tổng kỳ (USDC)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scheduleResult.data.installments.map((item) => (
-                    <tr key={item.ordinal}>
-                      <td>Kỳ {item.ordinal}</td>
-                      <td>Ngày {item.offsetDays}</td>
-                      <td className="mono">{formatSmallestUnit(item.principalDue)}</td>
-                      <td className="mono">{formatSmallestUnit(item.interestDue)}</td>
-                      <td className="mono">
-                        <strong>{formatSmallestUnit(item.totalDue)}</strong>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )
+          <div>
+            <div className="workspace-account">
+              <strong>{account.username}</strong>
+              <span>{roleLabels[account.role]}</span>
+            </div>
+            <button className="secondary" type="button" disabled={signingOut} onClick={() => void signOut()}>Đăng xuất</button>
+          </div>
+        </header>
+      )}
+      <div className="workspace-layout">
+        {account && (
+          <nav className="workspace-nav" aria-label="Khu vực làm việc">
+            {workspacePages[account.role].map(({ id, label }) => (
+              <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>{label}</a>
+            ))}
+          </nav>
         )}
-      </section>
+        <div className="workspace-content">
+          {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
+            <div hidden={activePage !== 'vi'}>
+              <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress}
+                onLinked={(walletAddress) => {
+                  setAccount((current) => current?.id === account.id ? { ...current, walletAddress } : current);
+                  if (account.role === 'BORROWER') location.hash = 'ho-so';
+                }} />
+            </div>
+          )}
+          {account?.role === 'BORROWER' && (
+            <>
+              <div hidden={activePage !== 'ho-so'}>
+                {account.walletAddress ? (
+                  <SampleOnboarding key={account.id} apiBase={API_BASE} role="BORROWER" onCase={receiveBorrowerCase} />
+                ) : (
+                  <section className="card sample-intake" id="ho-so">
+                    <WorkspaceCover id="sample-title" title="Hồ sơ và chứng từ" image="documents" />
+                    <p>Liên kết <a href="#vi">ví Testnet</a> để bắt đầu tạo hồ sơ.</p>
+                  </section>
+                )}
+              </div>
+              <div hidden={activePage !== 'ket-qua'}>
+                <SampleAssessmentCard record={borrowerCase} apiBase={API_BASE} />
+                <a href="#ho-so" className="action-link">Về hồ sơ để tải lại trạng thái</a>
+              </div>
+            </>
+          )}
+          {(account?.role === 'REVIEWER' || account?.role === 'RISK_MANAGER') && (
+            <div id="no-xau" hidden={activePage !== 'no-xau'}>
+              <SampleDefaultReviews key={account.id} apiBase={API_BASE} role={account.role} />
+            </div>
+          )}
+          {account?.role === 'REVIEWER' && (
+            <div hidden={activePage !== 'ho-so'}>
+              <SampleOnboarding key={account.id} apiBase={API_BASE} role="REVIEWER" onCase={setBorrowerCase} />
+            </div>
+          )}
+          {account?.role === 'RISK_MANAGER' && (
+            <div id="quy-du-phong" hidden={activePage !== 'quy-du-phong'}>
+              <SampleReserveFund key={account.id} apiBase={API_BASE} />
+            </div>
+          )}
+          {account && account.role !== 'REVIEWER' && (
+            <div hidden={activePage !== 'co-cau-no'}>
+              <SampleRestructuring key={account.id} apiBase={API_BASE} role={account.role} />
+            </div>
+          )}
+          {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
+            <section className="card sample-intake" hidden={activePage !== 'yeu-cau-vay'} id="yeu-cau-vay" tabIndex={-1} aria-labelledby="loan-workspace-title">
+              <WorkspaceCover id="loan-workspace-title" title={loanTitle} image="finance">
+                {account.role === 'LENDER' ? 'Xem yêu cầu và chọn khoản muốn cấp vốn.'
+                  : 'Theo dõi yêu cầu, hạn mức và các kỳ trả nợ của bạn.'}
+              </WorkspaceCover>
+              {loadingBorrowerCase ? <p role="status">Đang tải hồ sơ…</p> : canViewLoans ? (
+                <SampleLoanRequests key={account.id} apiBase={API_BASE} role={account.role} applicantId={borrowerCase?.applicantId}
+                  onAssessment={account.role === 'BORROWER' ? updateBorrowerAssessment : undefined} />
+              ) : (
+                <div className="loan-empty">
+                  <span className="loan-empty-symbol" aria-hidden="true">{waitingForReview ? '◷' : '↗'}</span>
+                  <div>
+                    <h3>{waitingForReview ? 'Hồ sơ đang chờ duyệt' : needsSupplement ? 'Hồ sơ cần bổ sung' : 'Hoàn tất hồ sơ để đăng vay'}</h3>
+                    <p>{waitingForReview ? 'Khi người duyệt xác minh xong, tải lại hồ sơ để mở chức năng đăng vay.'
+                      : needsSupplement ? 'Mở hồ sơ để xem yêu cầu và gửi chứng từ bổ sung.'
+                        : 'Tạo hồ sơ, thêm chứng từ rồi gửi để người duyệt xác minh.'}</p>
+                    <a className="action-link" href="#ho-so">Mở hồ sơ <span aria-hidden="true">→</span></a>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
-      <section className="card">
-        <h2>4. Hướng dẫn nhanh cho thành viên mới</h2>
-        <p style={{ margin: '0 0 8px' }}>
-          • <strong>Nhóm Fintech:</strong> Toàn bộ công thức tính lãi, chia kỳ và chấm điểm nằm tại{' '}
-          <span className="mono">packages/shared/src/</span>.
-        </p>
-        <p style={{ margin: '0 0 8px' }}>
-          • <strong>Nhóm IT (Windows):</strong> Dữ liệu lưu trong{' '}
-          <span className="mono">apps/api/prisma/dev.db</span>. Chạy{' '}
-          <span className="mono">npm run db:studio</span> để xem bảng trên trình duyệt mà không cần
-          cài Docker hay PostgreSQL.
-        </p>
-        <p style={{ margin: 0 }}>
-          • <strong>Ví thử nghiệm:</strong> Cài Freighter trên trình duyệt, chuyển sang mạng{' '}
-          <strong>Testnet</strong> và nhận XLM thử miễn phí từ Stellar Friendbot trước khi sang pha
-          P03–P05.
-        </p>
-      </section>
+          {account?.role === 'BORROWER' && (
+            <section id="tinh-thu" aria-labelledby="sample-tools-title" hidden={activePage !== 'tinh-thu'}>
+              <SampleTools />
+            </section>
+          )}
+
+          {account && <section className="card" id="ky-thuat" hidden={activePage !== 'ky-thuat'}>
+            <header className="utility-header">
+              <h2>Trạng thái kỹ thuật</h2>
+              <p>Tình trạng kết nối của bản demo.</p>
+            </header>
+            {apiError ? (
+              <p className="pill pill-err">API chưa sẵn sàng: {apiError}</p>
+            ) : !ready ? (
+              <p>Đang kiểm tra kết nối...</p>
+            ) : (
+              <div className="service-status-grid">
+                <div className="service-status">
+                  <span>Cơ sở dữ liệu</span>
+                  <span className={`pill ${ready.checks.database.ok ? 'pill-ok' : 'pill-err'}`}>
+                    {ready.checks.database.ok ? 'Kết nối tốt' : 'Lỗi DB'}
+                  </span>
+                </div>
+                <div className="service-status">
+                  <span>Stellar Testnet</span>
+                  <span className={`pill ${ready.checks.stellarRpc.ok ? 'pill-ok' : 'pill-warn'}`}>
+                    {ready.checks.stellarRpc.ok
+                      ? `Ledger #${ready.checks.stellarRpc.latestLedger ?? '-'}`
+                      : ready.checks.stellarRpc.error ?? 'Chưa kết nối'}
+                  </span>
+                </div>
+                <div className="service-status">
+                  <span>Mạng giao dịch</span>
+                  <span className="mono">{config?.network ?? 'TESTNET'}</span>
+                </div>
+                <div className="service-status">
+                  <span>Tài sản thử nghiệm</span>
+                  <span className="mono">
+                    {config?.assetCode ?? 'USDC'} ({config?.decimals ?? 7} số lẻ)
+                  </span>
+                </div>
+              </div>
+            )}
+          </section>}
+          <footer className="workspace-footer">
+            <span>Dữ liệu và tài sản thử nghiệm</span>
+            {activePage !== supportPage.id && <a href={'#' + supportPage.id}>Trạng thái kỹ thuật</a>}
+          </footer>
+        </div>
+      </div>
     </main>
   );
 }

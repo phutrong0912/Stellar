@@ -50,3 +50,13 @@ stateDiagram-v2
 - Dùng số nguyên `i128` theo đơn vị nhỏ nhất của tài sản và `checked_*` để chống tràn số.
 - Lãi tổng cố định: `floor(principal * rate_bps * term_days / (10_000 * 365))`, phân bổ theo tỷ trọng phần gốc từng kỳ và dồn phần dư làm tròn vào kỳ cuối (đồng bộ 1-1 với hàm tính toán trong `packages/shared` để nhóm Fintech đối chiếu dễ dàng).
 - Chuyển token SAC và cập nhật trạng thái xảy ra trong cùng giao dịch (atomic); nếu chuyển token lỗi, toàn bộ giao dịch rollback.
+
+## Phạm vi hợp đồng đang triển khai trên Testnet
+
+Registry `p2p-reputation-v1` lưu chứng thực theo ví, phiên bản và thời hạn. Oracle đăng bản mới hoặc thu hồi bằng cách tạo phiên bản kế tiếp. Registry công khai hạng, giới hạn, thời hạn và mã cam kết HMAC. Điểm chi tiết, chứng từ và dữ liệu nhận dạng ở ngoài chuỗi theo D02. Escrow `p2p-escrow-v3` đọc registry khi khóa vốn và khi người vay ký nhận. API kiểm tra thêm hạn mức theo kỳ hạn cụ thể trước khi cấp quyền ký. Khoản vay đang chạy trên v2 tiếp tục dùng hợp đồng cũ.
+
+Hợp đồng hiện nhận một khoản cấp đủ vốn. Sau khi giữ chỗ ngoài chuỗi, API cấp chứng thực `fund` loại Ed25519 có hạn ngắn, ràng buộc vào hợp đồng, mã khoản vay, hai ví, số tiền TVND và mã băm điều khoản. Ví người cho vay ký giao dịch `fund`. Bản ghi được ghi vào storage bền vững và hệ thống đối soát từ Testnet.
+
+Khi người vay chọn nhận vốn, API kiểm tra lại hồ sơ mẫu và cấp chứng thực riêng cho `accept`. Hợp đồng yêu cầu chữ ký của người vay, kiểm tra thời hạn 24 giờ và chuyển đủ vốn sang ví đã ghim. Người vay có thể ký hủy trước giải ngân để hoàn vốn vào đúng ví lender. Sau thời hạn, bất kỳ ai có thể gọi `refund` trực tiếp trên hợp đồng, tài sản luôn về đúng ví đã cấp.
+
+Phiên bản `p2p-escrow-v2` ghim danh sách gốc và lãi của từng kỳ vào chữ ký cấp vốn. Tổng gốc các kỳ phải bằng gốc của khoản vay. Mỗi lệnh `repay(loan_id, installment)` đòi hỏi chữ ký của ví người vay và đúng số thứ tự kỳ tiếp theo. SAC chuyển nguyên số tiền của kỳ từ người vay tới người cho vay trong cùng giao dịch ghi nhận kỳ đã trả. Giao dịch kỳ cuối chuyển khoản vay sang `Settled`. Bản demo dùng lịch trả góp dư nợ giảm dần đã chốt của ca mẫu. Hạn trả hiển thị theo ngày giải ngân và quy ước tháng của lịch Việt Nam. Cho phép trả liên tiếp trên Testnet để thử, giữ nguyên số tiền từng kỳ. Phí chậm trả và cập nhật SBT nằm ngoài bước này.
