@@ -17,6 +17,15 @@ import { SampleAssessmentCard } from './SampleAssessmentCard.js';
 import { WalletPanel } from './WalletPanel.js';
 import { SampleTools } from './SampleTools.js';
 import { WorkspaceCover } from './WorkspaceCover.js';
+import {
+  ArrowRightIcon,
+  BrandMarkIcon,
+  ClockIcon,
+  LockIcon,
+  LogOutIcon,
+  NavPageIcon,
+  ShieldCheckIcon,
+} from './Icons.js';
 import { fetchJson, message, RequestError } from './sampleApi.js';
 
 const configuredBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
@@ -141,11 +150,18 @@ export function App() {
     return (
       <main className="container entry-layout" id="main-content">
         <header className="header entry-hero">
-          <div className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar</div>
+          <div className="brand">
+            <span className="brand-mark"><BrandMarkIcon /></span>
+            <span>Stellar</span>
+          </div>
           <div className="entry-hero-copy">
             <h1>Vay ngang hàng<br className="entry-break" /> dựa trên dòng tiền</h1>
-            <p>Người vay xác minh dòng tiền để nhận điểm tín nhiệm và hạn mức. Người cho vay chọn khoản muốn cấp vốn.</p>
-            <p className="demo-disclosure">Bản thử trên Stellar Testnet · Chứng từ và tài sản mô phỏng</p>
+            <p>Người vay xác minh dòng tiền để nhận điểm tín nhiệm và hạn mức. Người cho vay chọn khoản muốn cấp vốn minh bạch qua Soroban Escrow.</p>
+            <ul className="trust-strip" aria-label="Nguyên tắc bảo mật và minh bạch">
+              <li><LockIcon /> Ví không lưu ký (Non-custodial)</li>
+              <li><ShieldCheckIcon width={15} height={15} /> Chứng từ mã hóa off-chain · SBT on-chain</li>
+            </ul>
+            <p className="demo-disclosure">Bản thử trên Stellar Testnet · Chứng từ và tài sản thử nghiệm</p>
           </div>
         </header>
         <div className="entry-panel">
@@ -167,15 +183,27 @@ export function App() {
       {account && (
         <header className="card account-bar workspace-header">
           <div>
-            <h1 className="brand"><span className="brand-mark" aria-hidden="true">✦</span> Stellar <span className="brand-subtitle">Vay ngang hàng</span></h1>
-            {config && <span className="workspace-network">{config.settlementMode === 'TESTNET' ? 'Vốn Testnet' : 'Vốn mô phỏng'}</span>}
+            <h1 className="brand">
+              <span className="brand-mark"><BrandMarkIcon /></span>
+              <span>Stellar</span>
+              <span className="brand-subtitle">Vay ngang hàng</span>
+            </h1>
+            {config && (
+              <span className={`workspace-network ${config.settlementMode === 'TESTNET' ? 'is-testnet' : ''}`}>
+                <span className="network-dot" aria-hidden="true" />
+                {config.settlementMode === 'TESTNET' ? 'Vốn Testnet' : 'Vốn mô phỏng'}
+              </span>
+            )}
           </div>
           <div>
             <div className="workspace-account">
               <strong>{account.username}</strong>
               <span>{roleLabels[account.role]}</span>
             </div>
-            <button className="secondary" type="button" disabled={signingOut} onClick={() => void signOut()}>Đăng xuất</button>
+            <button className="secondary logout-button" type="button" disabled={signingOut} onClick={() => void signOut()}>
+              <LogOutIcon />
+              <span>Đăng xuất</span>
+            </button>
           </div>
         </header>
       )}
@@ -183,7 +211,10 @@ export function App() {
         {account && (
           <nav className="workspace-nav" aria-label="Khu vực làm việc">
             {workspacePages[account.role].map(({ id, label }) => (
-              <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>{label}</a>
+              <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
+                <NavPageIcon id={id} />
+                <span>{label}</span>
+              </a>
             ))}
           </nav>
         )}
@@ -246,13 +277,15 @@ export function App() {
                   onAssessment={account.role === 'BORROWER' ? updateBorrowerAssessment : undefined} />
               ) : (
                 <div className="loan-empty">
-                  <span className="loan-empty-symbol" aria-hidden="true">{waitingForReview ? '◷' : '↗'}</span>
+                  <span className="loan-empty-symbol" aria-hidden="true">
+                    {waitingForReview ? <ClockIcon /> : <ArrowRightIcon width={20} height={20} />}
+                  </span>
                   <div>
                     <h3>{waitingForReview ? 'Hồ sơ đang chờ duyệt' : needsSupplement ? 'Hồ sơ cần bổ sung' : 'Hoàn tất hồ sơ để đăng vay'}</h3>
                     <p>{waitingForReview ? 'Khi người duyệt xác minh xong, tải lại hồ sơ để mở chức năng đăng vay.'
                       : needsSupplement ? 'Mở hồ sơ để xem yêu cầu và gửi chứng từ bổ sung.'
                         : 'Tạo hồ sơ, thêm chứng từ rồi gửi để người duyệt xác minh.'}</p>
-                    <a className="action-link" href="#ho-so">Mở hồ sơ <span aria-hidden="true">→</span></a>
+                    <a className="action-link" href="#ho-so">Mở hồ sơ <ArrowRightIcon /></a>
                   </div>
                 </div>
               )}
@@ -300,6 +333,32 @@ export function App() {
                     {config?.assetCode ?? 'USDC'} ({config?.decimals ?? 7} số lẻ)
                   </span>
                 </div>
+                {config?.reputationContractId && (
+                  <div className="service-status service-status-wide">
+                    <span>Hợp đồng SBT Reputation</span>
+                    <a
+                      className="mono contract-link"
+                      href={`https://stellar.expert/explorer/testnet/contract/${config.reputationContractId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {config.reputationContractId}
+                    </a>
+                  </div>
+                )}
+                {config?.escrowContractId && (
+                  <div className="service-status service-status-wide">
+                    <span>Hợp đồng Soroban Escrow</span>
+                    <a
+                      className="mono contract-link"
+                      href={`https://stellar.expert/explorer/testnet/contract/${config.escrowContractId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {config.escrowContractId}
+                    </a>
+                  </div>
+                )}
               </div>
             )}
           </section>}

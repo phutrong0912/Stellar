@@ -1,23 +1,30 @@
 :root {
-  --ink: #142742;
-  --canvas: #eef4fb;
-  --surface-tint: #f5f8fe;
-  --line: #d8e3f0;
-  --line-strong: #adc4de;
-  --primary: #174a9f;
-  --primary-text: #173f78;
-  --primary-tint: #e6efff;
-  --primary-border: #91b6eb;
-  --aqua-tint: #d9f4fa;
-  --aqua-ink: #135669;
-  --nav-accent: #2584bd;
-  --cover: #123462;
-  --muted: #4b6280;
+  --ink: #0f2440;
+  --canvas: #f2f6fb;
+  --surface-tint: #f7faff;
+  --line: #d6e1ee;
+  --line-strong: #a7bfd9;
+  --primary: #15469b;
+  --primary-hover: #10387e;
+  --primary-text: #143b73;
+  --primary-tint: #e8f0fe;
+  --primary-border: #8eb3e8;
+  --aqua-tint: #d8f3f9;
+  --aqua-ink: #0e5266;
+  --nav-accent: #1d7db5;
+  --cover: #0f2f5c;
+  --muted: #475e7c;
+  --shadow-card: 0 1px 2px rgba(15, 36, 64, 0.05), 0 6px 18px -10px rgba(15, 36, 64, 0.08);
+  --shadow-interactive: 0 4px 12px -4px rgba(21, 70, 155, 0.28);
+  --ease-ui: 180ms cubic-bezier(0.2, 0, 0, 1);
+  --font-sans: 'IBM Plex Sans', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light;
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   color: var(--ink);
   background-color: var(--canvas);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -68,10 +75,10 @@ body {
 .card {
   background: #ffffff;
   border: 1px solid var(--line);
-  border-radius: 17px;
+  border-radius: 16px;
   min-width: 0;
-  padding: clamp(14px, 3vw, 26px);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: clamp(16px, 3vw, 26px);
+  box-shadow: var(--shadow-card);
 }
 
 .card h2 {
@@ -147,24 +154,35 @@ table {
   border-collapse: collapse;
   font-size: 0.9rem;
   margin-top: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
   text-align: left;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--line);
 }
 
+tbody tr {
+  transition: background-color var(--ease-ui);
+}
+
+tbody tr:hover {
+  background-color: var(--surface-tint);
+}
+
 th {
-  background: #f8fafc;
-  color: #475569;
+  background: #f4f8fc;
+  color: #364c69;
   font-weight: 600;
+  font-size: 0.84rem;
 }
 
 .mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .note {
@@ -386,19 +404,33 @@ th {
 .workspace-nav a {
   display: flex;
   align-items: center;
-  padding: 9px 13px;
+  gap: 10px;
+  padding: 9px 12px;
   border: 1px solid transparent;
   border-radius: 10px;
   color: #e4eefb;
-  font-weight: 620;
+  font-size: 0.92rem;
+  font-weight: 500;
   text-decoration: none;
+  transition: background-color var(--ease-ui), color var(--ease-ui), border-color var(--ease-ui);
 }
 
-.workspace-nav a:hover { background: #244670; }
+.workspace-nav a svg {
+  flex: 0 0 18px;
+  opacity: 0.88;
+}
+
+.workspace-nav a:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
 .workspace-nav a[aria-current="page"] {
-  color: #163c67;
-  background: #e4efff;
-  font-weight: 750;
+  color: #10325d;
+  background: #eaf2ff;
+  font-weight: 650;
+}
+.workspace-nav a[aria-current="page"] svg {
+  opacity: 1;
 }
 
 .review-layout { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 2fr); gap: 18px; margin-top: 18px; }
@@ -863,3 +895,99 @@ summary {
   background: var(--surface-tint);
 }
 .service-status > span:first-child { color: var(--muted); font-size: .83rem; }
+
+/* UI/UX Pro Max — Swiss Fintech enhancements */
+.trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+}
+.trust-strip li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(15, 36, 64, 0.62);
+  border: 1px solid rgba(216, 243, 249, 0.28);
+  color: #f0f7ff;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.workspace-network {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.workspace-network.is-testnet {
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid #86efac;
+}
+.network-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 7px;
+}
+.logout-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color var(--ease-ui), border-color var(--ease-ui), color var(--ease-ui);
+}
+.logout-button:hover:not(:disabled) {
+  background: var(--surface-tint);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+.service-status-wide {
+  grid-column: 1 / -1;
+}
+.contract-link {
+  color: var(--primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color var(--ease-ui);
+}
+.contract-link:hover {
+  color: var(--primary-hover);
+  text-decoration: underline;
+}
+.sample-intake button:not(:disabled),
+.loan-quote button:not(:disabled),
+.action-link,
+.role-option,
+.review-decision,
+.tool-switch button {
+  cursor: pointer;
+  transition: background-color var(--ease-ui), border-color var(--ease-ui), color var(--ease-ui), box-shadow var(--ease-ui);
+}
+.sample-intake button:not(.secondary):not(.review-case-button):not(.document-action):not(.review-save):not(:disabled):hover,
+.loan-quote button:not(:disabled):hover,
+.action-link:hover {
+  background: var(--primary-hover);
+  box-shadow: var(--shadow-interactive);
+}
+.sample-intake button.secondary:not(:disabled):hover {
+  background: var(--surface-tint);
+  border-color: var(--primary-border);
+}
+.sample-intake input:focus-visible,
+.sample-intake select:focus-visible,
+.sample-intake textarea:focus-visible,
+.loan-quote input:focus-visible,
+.loan-quote select:focus-visible {
+  border-color: var(--primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
