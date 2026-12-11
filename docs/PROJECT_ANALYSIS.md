@@ -132,3 +132,7 @@ Giao diện bản thử dùng xanh biển đậm và xanh ngọc nhạt. Màu tr
 ## Rủi ro quyết định phạm vi
 
 Rủi ro chính gồm hóa đơn giả hoặc trùng, bất công với người có ít dữ liệu, tái nhận dạng qua ví và lịch sử giao dịch, mất khóa ví, Oracle bị chiếm quyền, trustline/issuer khóa tài sản, lỗi số học và phân kỳ dữ liệu sau RPC gián đoạn hoặc Testnet reset. Khả năng cung cấp dữ liệu của đối tác, Anchor và xử lý nợ hợp pháp chi phối khả năng triển khai thực. Xem [thiết kế bảo mật](SECURITY_DESIGN.md) và [tiêu chí kiểm thử](TESTING_PLAN.md).
+
+## Tổng quan theo vai trò và xác nhận giao dịch
+
+Trang Tổng quan tổng hợp dữ liệu từ các API của từng vai trò. Dùng hạn mức tham chiếu ba tháng khi đã có báo giá lưu để người dùng biết kỳ hạn của số liệu. Màn hình ví đọc Horizon Testnet theo cấu hình nhà phát hành. Hộp xem giao dịch dùng XDR đã chuẩn bị để hiển thị phí và địa chỉ nhận. Khi đóng hộp, thời hạn của XDR vẫn áp dụng, bao gồm thời gian chờ trước khi nhả lượt giữ chỗ.
