@@ -16,6 +16,7 @@ import { SampleRestructuring } from './SampleRestructuring.js';
 import { SampleAssessmentCard } from './SampleAssessmentCard.js';
 import { WalletPanel } from './WalletPanel.js';
 import { SampleTools } from './SampleTools.js';
+import { WorkspaceOverview } from './WorkspaceOverview.js';
 import { WorkspaceCover } from './WorkspaceCover.js';
 import {
   ArrowRightIcon,
@@ -34,6 +35,7 @@ const API_BASE = loopback.test(location.hostname)
   ? configuredBase.replace(/^http:\/\/(?:localhost|127\.0\.0\.1)(?=:)/, 'http://' + location.hostname)
   : configuredBase;
 
+const overviewPage = { id: 'tong-quan', label: 'Tổng quan' };
 const walletPage = { id: 'vi', label: 'Ví Testnet' };
 const loanPage = { id: 'yeu-cau-vay', label: 'Khoản vay và trả nợ' };
 const restructuringPage = { id: 'co-cau-no', label: 'Cơ cấu nợ' };
@@ -42,7 +44,7 @@ const workspacePages = {
   BORROWER: [walletPage, { id: 'ho-so', label: 'Hồ sơ và chứng từ' },
     { id: 'ket-qua', label: 'Kết quả tín nhiệm' }, loanPage, restructuringPage,
     { id: 'tinh-thu', label: 'Tình huống tính thử' }],
-  LENDER: [{ ...loanPage, label: 'Cấp vốn mẫu' }, restructuringPage, walletPage],
+  LENDER: [{ ...loanPage, label: 'Cấp vốn' }, restructuringPage, walletPage],
   REVIEWER: [{ id: 'ho-so', label: 'Hàng chờ duyệt hồ sơ' }, defaultReviewPage],
   RISK_MANAGER: [defaultReviewPage, { id: 'quy-du-phong', label: 'Quỹ dự phòng' }, restructuringPage],
 };
@@ -136,11 +138,11 @@ export function App() {
     };
   }, []);
 
-  const pages = account ? [...workspacePages[account.role], supportPage] : [];
-  const defaultPage = account?.role === 'BORROWER' && account.walletAddress ? 'ho-so' : pages[0]?.id;
+  const pages = account ? [overviewPage, ...workspacePages[account.role], supportPage] : [];
+  const defaultPage = pages[0]?.id;
   const activePage = pages.some(({ id }) => id === requestedPage) ? requestedPage : defaultPage;
 
-  const loanTitle = account?.role === 'LENDER' ? 'Cấp vốn mẫu' : 'Khoản vay và trả nợ';
+  const loanTitle = account?.role === 'LENDER' ? 'Cấp vốn' : 'Khoản vay và trả nợ';
   const canViewLoans = Boolean(account?.role === 'LENDER' || (account?.walletAddress && borrowerCase?.status === 'VERIFIED'));
   const loadingBorrowerCase = Boolean(account?.role === 'BORROWER' && account.walletAddress && !borrowerCaseLoaded);
   const waitingForReview = borrowerCase?.status === 'SUBMITTED';
@@ -210,7 +212,7 @@ export function App() {
       <div className="workspace-layout">
         {account && (
           <nav className="workspace-nav" aria-label="Khu vực làm việc">
-            {workspacePages[account.role].map(({ id, label }) => (
+            {[overviewPage, ...workspacePages[account.role]].map(({ id, label }) => (
               <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
                 <NavPageIcon id={id} />
                 <span>{label}</span>
@@ -219,6 +221,10 @@ export function App() {
           </nav>
         )}
         <div className="workspace-content">
+          {account && activePage === overviewPage.id && (
+            <WorkspaceOverview key={account.id} apiBase={API_BASE} account={account}
+              borrowerCase={borrowerCase} borrowerCaseLoaded={borrowerCaseLoaded} />
+          )}
           {(account?.role === 'BORROWER' || account?.role === 'LENDER') && (
             <div hidden={activePage !== 'vi'}>
               <WalletPanel key={account.id} apiBase={API_BASE} address={account.walletAddress}
