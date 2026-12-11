@@ -81,6 +81,12 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 
 - Danh sách chứng từ trong bản thử tách mục bắt buộc, bổ sung và bản thay thế. Mỗi dòng hiển thị trạng thái, loại tệp và thao tác xem hoặc tải; chỉ mở một chứng từ mẫu tại một thời điểm.
 
+## Worker đối soát nền và triển khai Testnet mới
+
+- Đã bổ sung `reconcileAll()` trong `apps/api/src/testnetLoanEscrow.ts` và worker đối soát chạy nền `apps/api/src/reconcileWorker.ts` (chu kỳ `RECONCILE_INTERVAL_MS`, mặc định 15.000 ms, chống chạy chồng chéo, tự phục hồi sau lỗi RPC và dừng an toàn khi tắt API).
+- Kiểm thử `apps/api/test/reconcileWorker.test.ts` xác nhận chống chồng chéo, phục hồi sau timeout RPC và dừng sạch; toàn bộ `npm run lint`, `npm test` (18/18 `packages/shared`, 9/9 `apps/api`), `npm run build` và `cargo test` (11/11) đều đạt.
+- Đã biên dịch lại `reputation.wasm` (5.869 bytes) và `escrow.wasm` (10.620 bytes) bằng `stellar 30.0.1`, triển khai SAC `TVND` (`CDGQYAF6TFKJMLKZXHTBT4AVCHYPRIGBC5RH26WZOHK36Q7XVRHJ6PZZ`), `reputation` (`CCY4V5YFJ7R2TYVFHXHK6ZFTZ2MUF3VAYZZNFIFCBBFFKVXWJCDAWK7V`) và `escrow` v3 (`CBLOX53BZQRDZJLW3TOMJS7PJYMB4JPMTRFG3UFJ2PONKW233AEFYJDK`) trên Stellar Testnet; `npm run smoke` xác nhận `asset=TVND`, `db=true`, `rpc=true` tại ledger `6195486`.
+
 ## Bằng chứng P01
 
 - [x] `npm install` và `npm run setup` tạo `.env`, thư mục `storage/documents`, generate Prisma Client và đồng bộ SQLite `apps/api/prisma/dev.db` thành công.
