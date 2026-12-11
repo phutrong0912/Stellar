@@ -57,3 +57,9 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 - Kiểm tra mô phỏng trả thêm 500.000 tVND theo ví dụ Fintech. Lãi phát sinh 9.912 tVND, gốc giảm 490.088 tVND và dư gốc còn 1.519.846 tVND. Lịch gốc và lịch mới đọc lại được trên SQLite, lịch Escrow giữ trạng thái đã đối soát.
 - Kiểm tra dời lịch trong mô phỏng qua ba vai trên SQLite. Hai lượt xác nhận giữ lịch cũ, lượt thứ ba áp dụng lịch mới và lưu khoản quá hạn từ lịch gốc. Một lần thanh toán được ghi nhận trong lúc chờ vô hiệu hóa đề xuất dựa trên dư nợ cũ.
 - Bổ sung worker đối soát nền (`apps/api/src/reconcileWorker.ts` + `TestnetLoanEscrow.reconcileAll()`) chạy theo `RECONCILE_INTERVAL_MS` khi bật `SETTLEMENT_MODE=TESTNET`, có khóa chống chồng chéo và kiểm thử đơn vị (`apps/api/test/reconcileWorker.test.ts`). Đã triển khai mới SAC `TVND`, `reputation` và `escrow` v3 trên Stellar Testnet và xác nhận bằng `npm run smoke` (`asset=TVND`, `db=true`, `rpc=true`, ledger `6195486`), `npm run lint`, `npm test` (18/18 shared, 9/9 api) và `npm run build`.
+
+## Kiểm tra Tổng quan và xem giao dịch
+
+- Chạy Chrome trên bản build với dữ liệu API và Freighter giả lập. Kiểm tra người vay và người duyệt tại 390 px, người cho vay và quản lý rủi ro tại 1440 px. Cả bốn vai trò mở đúng Tổng quan và không có cuộn ngang toàn trang ở kích thước đã thử.
+- Kiểm tra ca người vay đọc cảnh báo thiếu trustline, mở hộp xem giải ngân với phí 12.000 stroop, rồi đóng hộp. API gửi giao dịch không được gọi. Ca tích hợp API kiểm tra địa chỉ nhận và phí trong phản hồi chuẩn bị hoàn vốn.
+- Build và lint đạt. Kiểm thử dùng chung đạt 18/18, API đạt 8/9. Ca tạo SQLite mới của Prisma vẫn báo lỗi schema engine trong môi trường kiểm tra. Chưa dùng Freighter thật để ký Testnet trong lượt kiểm tra này.

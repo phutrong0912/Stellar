@@ -21,6 +21,15 @@ const statusLabels = {
   CANCELLED: 'Đã hủy', EXPIRED: 'Đã hết hạn',
 };
 
+const actionLabels: Record<TestnetEscrowAction, string> = {
+  FUND: 'Khóa vốn vào Escrow', DISBURSE: 'Nhận giải ngân', CANCEL: 'Hủy và hoàn vốn',
+  REFUND: 'Nhận lại vốn', REPAY: 'Trả góp',
+};
+
+type PreparedTransfer = {
+  xdr: string; hash: string; address: string; destination: string; feeStroops: string; expiresAt: string;
+};
+
 const chainLabels: Partial<Record<SampleLoanRequest['status'], string>> = {
   FUNDED: 'Đã khóa vốn trên Testnet',
   DISBURSED: 'Stellar đã xác nhận giải ngân',
@@ -39,8 +48,8 @@ function Details({ item }: { item: SampleLoanRequest }) {
     <>
       <div className="loan-item-heading">
         <div>
-          <p className="loan-amount">{money.format(item.principal)} <span>tVND</span></p>
-          <p>{purposeLabels[item.purpose]} · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
+          <p className="loan-amount">{money.format(item.principal)} <span>{isTestnet ? 'TVND' : 'tVND'}</span></p>
+          <p>{isTestnet ? 'Stellar Testnet' : 'Mô phỏng'} · {purposeLabels[item.purpose]} · {item.termMonths} tháng · {item.annualRateBps / 100}%/năm</p>
         </div>
         <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' || item.status === 'DISBURSED' || item.status === 'SETTLED' ? 'pill pill-ok' : 'pill pill-neutral'}>{(isTestnet && chainLabels[item.status]) || statusLabels[item.status]}</span>
       </div>
@@ -133,7 +142,10 @@ function RepaymentSchedule({ item, busy, onPay }: {
   );
 }
 
-function RepaymentHistory({ loans }: { loans: { item: SampleLoanRequest; settledAt: string }[] }) {
+function RepaymentHistory({ loans, confirmedLoanId }: {
+  loans: { item: SampleLoanRequest; settledAt: string }[];
+  confirmedLoanId?: string;
+}) {
   return (
     <section className="repayment-history" aria-labelledby="repayment-history-heading">
       <h3 id="repayment-history-heading">Lịch sử hoàn trả</h3>
@@ -141,7 +153,7 @@ function RepaymentHistory({ loans }: { loans: { item: SampleLoanRequest; settled
         ? <p>Hồ sơ lưu các khoản đã tất toán để làm dữ liệu cho lần đánh giá tín nhiệm tiếp theo.</p>
         : <p>Chưa có khoản vay tất toán. Lịch sử hoàn trả sẽ xuất hiện sau khi Stellar xác nhận bạn đã trả đủ.</p>}
       {loans.map(({ item, settledAt }) => (
-        <details key={item.id} className="note">
+        <details key={item.id} className="note" open={confirmedLoanId === item.id || undefined}>
           <summary>
             {money.format(item.principal)} TVND · {purposeLabels[item.purpose]} · Tất toán ngày{' '}
             <time dateTime={settledAt}>{historyDate.format(new Date(settledAt))}</time>
@@ -170,7 +182,27 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [chainMessage, setChainMessage] = useState('');
+  const [chainFeedback, setChainFeedback] = useState<{ loanId: string; text: string; error?: boolean }>();
+  const [transfer, setTransfer] = useState<{
+    item: SampleLoanRequest; action: TestnetEscrowAction; installment?: number; prepared: PreparedTransfer;
+  }>();
+  const transferDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = transferDialog.current;
+    if (transfer && dialog && !dialog.open) dialog.showModal();
+    if (!transfer && dialog?.open) dialog.close();
+  }, [transfer]);
+  const payment = transfer?.item.escrow?.installments.find((row) => row.number === transfer.installment);
+  const transferFee = transfer && /^\d+$/.test(transfer.prepared.feeStroops)
+    ? (BigInt(transfer.prepared.feeStroops) / 10_000_000n).toString() + ',' +
+      (BigInt(transfer.prepared.feeStroops) % 10_000_000n).toString().padStart(7, '0')
+    : null;
+
+  function renderChainFeedback(item: SampleLoanRequest) {
+    return chainFeedback?.loanId === item.id && (
+      <p role={chainFeedback.error ? 'alert' : 'status'}>{chainFeedback.text}</p>
+    );
+  }
   const pendingDraft = useRef<{ terms: string; id: string } | null>(null);
   const termsKey = amount.trim() + '/' + term;
   const currentPreview = preview?.key === termsKey ? preview.data : null;
@@ -213,28 +245,51 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
   async function actChain(item: SampleLoanRequest, action: TestnetEscrowAction, installment?: number) {
     setBusy(true);
     setError('');
-    setChainMessage('');
     setPreview(null);
+    setChainFeedback({ loanId: item.id, text: 'Đang chuẩn bị giao dịch…' });
     try {
       const network = await getNetworkDetails();
       if (network.error || network.networkPassphrase !== STELLAR_TESTNET_PASSPHRASE) {
         throw new Error('Mở tiện ích ví và chuyển sang Stellar Testnet trước khi ký.');
       }
       const path = route + '/' + item.id + '/chain';
-      const prepared = await request<{ xdr: string; hash: string; address: string }>(apiBase, path + '/prepare', {
+      const prepared = await request<PreparedTransfer>(apiBase, path + '/prepare', {
         action, expectedVersion: item.version,
         ...(action === 'FUND' || action === 'DISBURSE' || action === 'REPAY' ? { confirmTerms: true } : {}),
         ...(installment === undefined ? {} : { installment }),
       });
-      setChainMessage('Kiểm tra giao dịch và xác nhận trong ví.');
+      setChainFeedback(undefined);
+      setTransfer({ item, action, installment, prepared });
+    } catch (err) {
+      setChainFeedback({ loanId: item.id, text: err instanceof Error ? err.message : message(err), error: true });
+      if (action === 'DISBURSE') await request<SampleLoanOverview>(apiBase, route).then(setOverview).catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signTransfer() {
+    if (!transfer) return;
+    const { item, action, installment, prepared } = transfer;
+    const report = (text: string, error = false) => setChainFeedback({ loanId: item.id, text, error });
+    const path = route + '/' + item.id + '/chain';
+    setTransfer(undefined);
+    setBusy(true);
+    let submitting = false;
+    try {
+      if (Date.parse(prepared.expiresAt) <= Date.now()) {
+        throw new Error('Bản xem đã hết hiệu lực. Hãy chuẩn bị lại giao dịch.');
+      }
+      report('Đang chờ bạn ký trong Freighter…');
       const signed = await signTransaction(prepared.xdr, {
         address: prepared.address, networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
       });
       if (signed.error || !signed.signedTxXdr || signed.signerAddress !== prepared.address) {
-        throw new Error('Ví chưa ký giao dịch bằng đúng địa chỉ đã liên kết.');
+        throw new Error('Chưa ký giao dịch. Hãy mở đúng ví đã liên kết và xác nhận trong Freighter.');
       }
+      submitting = true;
       await request(apiBase, path + '/submit', { action, signedXdr: signed.signedTxXdr });
-      setChainMessage('Đã gửi lên Stellar Testnet. Đang đợi xác nhận trên sổ cái…');
+      report('Đã gửi giao dịch. Đang chờ đối soát Stellar Testnet…');
       for (let attempt = 0; attempt < 6; attempt += 1) {
         if (attempt > 0) await new Promise((done) => setTimeout(done, 2_000));
         const result = await request<SampleLoanOverview>(apiBase, route);
@@ -242,21 +297,18 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         const updated = [...result.mine, ...result.lending, ...result.marketplace].find((row) => row.id === item.id);
         const settled = action === 'FUND' ? updated?.escrow?.fundedAt : action === 'DISBURSE' ? updated?.escrow?.disbursedAt
           : action === 'REPAY' ? updated?.escrow?.installments.find((row) => row.number === installment)?.paidAt
-            : updated?.escrow?.refundedAt;
+          : updated?.escrow?.refundedAt;
         if (settled) {
-          setChainMessage(updated?.status === 'SETTLED'
-            ? 'Stellar Testnet đã xác nhận kỳ cuối. Khoản vay đã tất toán.'
-            : 'Stellar Testnet đã xác nhận giao dịch.');
+          report(updated?.status === 'SETTLED' ? 'Đã tất toán sau xác nhận của Stellar Testnet.' : 'Stellar Testnet đã xác nhận giao dịch.');
           return;
         }
       }
-      setChainMessage('Giao dịch đang chờ đối soát. Chọn Tải lại yêu cầu vay để kiểm tra.');
+      report('Đang chờ đối soát. Tải lại yêu cầu vay để kiểm tra trước khi ký lại.');
     } catch (err) {
-      setChainMessage('');
-      setError(err instanceof Error ? err.message : message(err));
-      if (action === 'DISBURSE') {
-        await request<SampleLoanOverview>(apiBase, route).then(setOverview).catch(() => undefined);
-      }
+      report(submitting
+        ? (err instanceof Error ? err.message + ' ' : '') + 'Tải lại yêu cầu vay để kiểm tra trạng thái trước khi ký lại.'
+        : err instanceof Error ? err.message : message(err), true);
+      if (submitting || action === 'DISBURSE') await request<SampleLoanOverview>(apiBase, route).then(setOverview).catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -312,7 +364,27 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
           : 'Chọn số tiền và kỳ hạn để xem hạn mức, lãi và số tiền phải trả trước khi đăng.'
         : 'Xem kết quả tín nhiệm mẫu và điều khoản trước khi giữ chỗ. Các thời hạn hiển thị theo giờ Việt Nam.'}</p>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
-      {chainMessage && <p role="status" className="note">{chainMessage}</p>}
+      <dialog ref={transferDialog} className="card transfer-dialog" aria-labelledby="transfer-title"
+        onCancel={() => setTransfer(undefined)}>
+        {transfer && (
+          <>
+            <h3 id="transfer-title">Kiểm tra trước khi ký</h3>
+            <p>Stellar Testnet · {actionLabels[transfer.action]}{payment ? ' kỳ ' + payment.number : ''}</p>
+            <dl>
+              <dt>Số tiền</dt><dd>{money.format(payment ? payment.principal + payment.interest : transfer.item.principal)} TVND</dd>
+              {payment && <><dt>Gốc và lãi</dt><dd>{money.format(payment.principal)} + {money.format(payment.interest)} TVND</dd></>}
+              <dt>Địa chỉ nhận</dt><dd className="wallet-address mono">{transfer.prepared.destination}</dd>
+              <dt>Phí giao dịch tối đa</dt><dd>{transferFee ? transferFee + ' XLM' : 'Xem phí trong Freighter'}</dd>
+              <dt>Hiệu lực đến</dt><dd>{date.format(new Date(transfer.prepared.expiresAt))}</dd>
+            </dl>
+            {transfer.action === 'FUND' && <p>Nếu quay lại, bạn có thể hủy giữ chỗ sau khi giao dịch này hết hiệu lực.</p>}
+            <div className="wallet-actions">
+              <button type="button" className="secondary" onClick={() => setTransfer(undefined)}>Quay lại</button>
+              <button type="button" onClick={() => void signTransfer()}>Mở Freighter để ký</button>
+            </div>
+          </>
+        )}
+      </dialog>
       {!!overview?.assessment?.repaymentHistory?.overdueDays && (
         <p className="note">Bạn có kỳ trả nợ quá hạn. Mở lịch trả gốc và lãi bên dưới để thanh toán kỳ còn thiếu.</p>
       )}
@@ -391,6 +463,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
       {overview?.mine.filter((item) => !completedIds.has(item.id)).map((item) => (
         <article key={item.id} className="note loan-item">
           <Details item={item} />
+          {renderChainFeedback(item)}
           <RepaymentSchedule item={item} busy={busy} onPay={(installment) => void actChain(item, 'REPAY', installment)} />
           {item.status === 'DISBURSED' && item.settlementMode === 'TESTNET' && item.escrow?.installments.length === item.termMonths && (
             <>
@@ -433,6 +506,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         <article key={item.id} className="note loan-item">
           <p>{item.borrower}</p>
           <Details item={item} />
+          {renderChainFeedback(item)}
           {item.belongsToMyIdentity && <p>Đây là yêu cầu của bạn.</p>}
           {item.status === 'RESERVED' && item.isReservedByMe && (
             <>
@@ -474,6 +548,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         <article key={item.id} className="note loan-item">
           <p>{item.borrower}</p>
           <Details item={item} />
+          {renderChainFeedback(item)}
           <RepaymentSchedule item={item} busy={busy} />
           {item.status === 'DISBURSED' && item.settlementMode === 'TESTNET' && <p><a href="#co-cau-no">Xem đề xuất cơ cấu nợ</a></p>}
           {item.status === 'REFUND_PENDING' && item.settlementMode === 'TESTNET' && (
@@ -487,7 +562,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
           )}
         </article>
       ))}
-      {role === 'BORROWER' && overview && <RepaymentHistory loans={repaymentHistory} />}
+      {role === 'BORROWER' && overview && <RepaymentHistory loans={repaymentHistory} confirmedLoanId={chainFeedback?.loanId} />}
     </section>
   );
 }

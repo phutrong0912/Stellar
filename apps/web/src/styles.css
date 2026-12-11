@@ -991,3 +991,53 @@ summary {
     scroll-behavior: auto !important;
   }
 }
+
+.workspace-overview {
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.overview-tile {
+  display: grid;
+  align-content: start;
+  gap: .55rem;
+  padding: 1rem;
+  border: 1px solid currentColor;
+  border-color: var(--line, #d9e3ed);
+  border-radius: .75rem;
+}
+
+.overview-tile h3,
+.overview-tile p {
+  margin: 0;
+}
+
+.overview-tile strong {
+  font-size: 1.15rem;
+}
+
+.overview-tile a {
+  justify-self: start;
+}
+
+.transfer-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: clamp(1rem, 4vw, 1.75rem);
+}
+
+.transfer-dialog::backdrop {
+  background: rgb(15 25 35 / .55);
+}
+
+.transfer-dialog dd {
+  margin: 0 0 .65rem;
+  overflow-wrap: anywhere;
+}

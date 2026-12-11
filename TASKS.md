@@ -94,3 +94,9 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - [x] `npm run dev` + `npm run smoke` xác nhận Web (3000), API (3001), SQLite (`db=true`) và Stellar Testnet RPC (`rpc=true`, ledger `6023615`) hoạt động thực tế.
 - [x] `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` (2/2 test đạt) và `stellar contract build` xuất ra `reputation.wasm` (450 bytes) và `escrow.wasm` (446 bytes) với hàm `version`.
 - [ ] Chạy workflow `.github/workflows/ci.yml` trên GitHub Actions sau khi push lên remote.
+
+## Tổng quan và thao tác ký của P06
+
+- Thêm Tổng quan mặc định theo bốn vai trò, dùng trạng thái hồ sơ và khoản vay từ API hiện có. Hiển thị chế độ vốn ngay trên từng khoản.
+- Ví Testnet hiển thị số dư XLM và trustline TVND theo nhà phát hành. Hộp xem giao dịch hiển thị số tiền, địa chỉ nhận, phí XLM tối đa và hạn ký. Theo dõi đối soát và xem biên nhận trong khoản vay.
+- Xem bằng chứng kiểm tra frontend tại [lộ trình P06](docs/IMPLEMENTATION_PLAN.md#kiểm-tra-tổng-quan-và-xem-giao-dịch).

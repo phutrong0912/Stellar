@@ -263,7 +263,9 @@ export class TestnetLoanEscrow {
       },
     });
     if (!saved.count) return fail(409, 'Khoản vay vừa thay đổi. Hãy tải lại.');
-    return { ...prepared, address: source, expiresAt: until.toISOString() };
+    const destination = input.action === 'FUND' ? this.deployment.contractId
+      : input.action === 'DISBURSE' ? terms.borrowerAddress : terms.lenderAddress;
+    return { ...prepared, address: source, destination, expiresAt: until.toISOString() };
   }
 
   async submit(requestId: string, actor: EscrowActor, input: z.infer<typeof chainSubmitInput>,

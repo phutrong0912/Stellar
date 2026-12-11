@@ -94,3 +94,8 @@ Hết hạn giữ chỗ khi vẫn trong hạn cấp vốn sẽ mở lại yêu c
 - Tải lại danh sách để đối soát sổ cái. Số tiền và hai ví trên hợp đồng phải khớp điều khoản đã lưu. Sau khi xác nhận, API trả trạng thái, thời điểm và liên kết nhận diện giao dịch nếu giao dịch được gửi qua ứng dụng. Trạng thái gửi XDR chưa xác nhận việc chuyển tiền.
 - Với `REPAY`, `/chain/prepare` yêu cầu `installment` là số thứ tự kỳ tiếp theo và `confirmTerms: true`. API và hợp đồng đối chiếu lịch gốc/lãi đã ghim khi cấp vốn. Tài khoản người vay ký đúng một kỳ và gửi qua `/chain/submit`. Danh sách khoản vay trả gốc, lãi, ngày đến hạn, thời điểm trả và mã giao dịch theo kỳ. Sau khi sổ cái xác nhận kỳ cuối, API hiển thị `SETTLED` và giải phóng giới hạn một khoản đang mở.
 - `GET /` trả thêm số dư mô phỏng và các khoản do phiên hiện tại khóa vốn. Bản ghi khóa/hoàn trong SQLite chỉ phục vụ mô phỏng.
+
+### Xem giao dịch Testnet trước khi ký
+
+- `GET /v1/config/stellar` cung cấp `assetIssuer` khi bật chế độ thanh toán Testnet. Giao diện đọc số dư XLM và trustline theo đúng nhà phát hành từ Horizon Testnet. Kiểm tra này hỗ trợ thao tác. API và hợp đồng tiếp tục xác thực quyền và giao dịch.
+- Phản hồi chuẩn bị XDR gồm `feeStroops` (chuỗi số nguyên), `destination` và `expiresAt`. Giao diện hiển thị phí tối đa, địa chỉ nhận, thời hạn ký và số tiền tương ứng. Bước gửi vẫn yêu cầu XDR đã ký qua Freighter và xác nhận dòng tiền sau đối soát.

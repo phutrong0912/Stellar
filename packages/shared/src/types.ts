@@ -59,5 +59,6 @@ export interface StellarConfigResponse {
   settlementMode: 'MOCK' | 'TESTNET';
   assetCode: string;
   assetSacId: string | null;
+  assetIssuer?: string;
   decimals: number;
 }

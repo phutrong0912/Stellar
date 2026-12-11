@@ -1,16 +1,66 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getNetworkDetails, isConnected, requestAccess, signMessage } from '@stellar/freighter-api';
-import { STELLAR_TESTNET_PASSPHRASE } from '@stellar-p2p/shared';
+import { STELLAR_TESTNET_PASSPHRASE, type StellarConfigResponse } from '@stellar-p2p/shared';
 import { fetchJson } from './sampleApi.js';
 
-export function WalletPanel({ apiBase, address, onLinked }: {
+type HorizonBalance = {
+  asset_type: string;
+  asset_code?: string;
+  asset_issuer?: string;
+  balance: string;
+  is_authorized?: boolean;
+};
+
+export function WalletPanel({ apiBase, address, config, active, onLinked }: {
   apiBase: string;
   address: string | null;
+  config: StellarConfigResponse | null;
+  active: boolean;
   onLinked: (address: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showInstall, setShowInstall] = useState(false);
+
+  const [refresh, setRefresh] = useState(0);
+  const [ledger, setLedger] = useState<{ address: string; balances: HorizonBalance[] }>();
+  const [ledgerError, setLedgerError] = useState('');
+  const [network, setNetwork] = useState('');
+  const horizonUrl = config?.horizonUrl;
+  const issuer = config?.assetIssuer;
+
+  useEffect(() => {
+    if (!active || !address || !horizonUrl || !issuer) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]);
+    setLedger(undefined);
+    setLedgerError('');
+    setNetwork('');
+    void getNetworkDetails().then((details) => {
+      if (controller.signal.aborted) return;
+      setNetwork(details.error || !details.networkPassphrase ? 'Mở Freighter để kiểm tra mạng'
+        : details.networkPassphrase === STELLAR_TESTNET_PASSPHRASE ? 'Stellar Testnet' : 'Chuyển Freighter sang Stellar Testnet');
+    }).catch(() => {
+      if (!controller.signal.aborted) setNetwork('Mở Freighter để kiểm tra mạng');
+    });
+    void fetch(horizonUrl.replace(/\/$/, '') + '/accounts/' + encodeURIComponent(address), { signal })
+      .then(async (response) => {
+        if (response.status === 404) return { balances: [] };
+        if (!response.ok) throw new Error('Horizon unavailable');
+        return await response.json() as { balances: HorizonBalance[] };
+      })
+      .then(({ balances }) => {
+        if (!controller.signal.aborted) setLedger({ address, balances });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLedgerError('Chưa đọc được số dư Testnet. Hãy kiểm tra lại.');
+      });
+    return () => controller.abort();
+  }, [active, address, horizonUrl, issuer, refresh]);
+
+  const balances = ledger?.address === address ? ledger?.balances : undefined;
+  const native = balances?.find(({ asset_type }) => asset_type === 'native');
+  const trustline = balances?.find((balance) => balance.asset_code === 'TVND' && balance.asset_issuer === issuer);
 
   async function connect() {
     setBusy(true);
@@ -52,10 +102,31 @@ export function WalletPanel({ apiBase, address, onLinked }: {
         <span className={'pill ' + (address ? 'pill-ok' : 'pill-neutral')}>{address ? 'Đã xác minh ví' : 'Testnet'}</span>
       </div>
       {address ? (
-        <details>
-          <summary>Xem địa chỉ đã liên kết</summary>
-          <p className="wallet-address mono">{address}</p>
-        </details>
+        <>
+          <details>
+            <summary>Ví {address.slice(0, 6)}…{address.slice(-6)}</summary>
+            <p className="wallet-address mono">{address}</p>
+          </details>
+          {config?.settlementMode === 'TESTNET' && issuer && (
+            <div className="quote-preview">
+              <h3>Chuẩn bị giao dịch TVND</h3>
+              <dl>
+                <dt>Mạng trong ví</dt><dd>{network || 'Đang kiểm tra…'}</dd>
+                <dt>XLM thử nghiệm</dt><dd>{native ? native.balance + ' XLM' : balances ? 'Chưa có XLM' : '—'}</dd>
+                <dt>Trustline TVND</dt><dd>{!balances ? '—' : address === issuer ? 'Ví nhà phát hành'
+                  : !trustline ? 'Chưa có trustline đúng nhà phát hành'
+                  : trustline.is_authorized === false ? 'Đang bị hạn chế' : 'Đã có'}</dd>
+              </dl>
+              {balances && (!native || Number(native.balance) === 0) &&
+                <p>Dùng Friendbot để cấp XLM thử cho địa chỉ ví đã liên kết.</p>}
+              {balances && address !== issuer && !trustline &&
+                <p>Trong ví Testnet, thêm tài sản TVND của nhà phát hành <span className="wallet-address mono">{issuer}</span>.</p>}
+              {ledgerError && <p role="alert">{ledgerError}</p>}
+              {!balances && !ledgerError && <p role="status">Đang kiểm tra số dư trên Testnet…</p>}
+              <button type="button" className="secondary" onClick={() => setRefresh((current) => current + 1)}>Kiểm tra lại ví</button>
+            </div>
+          )}
+        </>
       ) : (
         <>
           <p>Mở Freighter (Varial), chọn mạng Testnet và ký một thông điệp để xác minh địa chỉ. Bước này chỉ xác minh ví.</p>

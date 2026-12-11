@@ -522,7 +522,7 @@ test('registers, logs in and enforces three account roles through a sample fundi
     }),
     prepare: async (action, _source, terms) => {
       preparedActions.push({ action, principal: terms.principal });
-      return { xdr: 'test-signed-envelope-payload', hash: randomUUID() };
+      return { xdr: 'test-signed-envelope-payload', hash: randomUUID(), feeStroops: '12000' };
     },
     submit: async () => { submissions++; return true; },
     confirmed: async () => true,
@@ -595,7 +595,11 @@ test('registers, logs in and enforces three account roles through a sample fundi
   await chainCall(chainRequest(beforeDrop.id) + '/prepare', 409, lender, { action: 'REFUND', expectedVersion: beforeDrop.version + 1 });
   await chainCall(chainRequest(beforeDrop.id) + '/prepare', 200, login.cookie, { action: 'CANCEL', expectedVersion: beforeDrop.version + 1 });
   chainNow = acceptUntil;
-  await chainCall(chainRequest(afterDrop.id) + '/prepare', 200, lender, { action: 'REFUND', expectedVersion: afterDrop.version + 1 });
+  const refundPreview = await chainCall(chainRequest(afterDrop.id) + '/prepare', 200, lender, {
+    action: 'REFUND', expectedVersion: afterDrop.version + 1,
+  });
+  assert.equal(refundPreview.data.destination, lenderAddress);
+  assert.equal(refundPreview.data.feeStroops, '12000');
   assert.deepEqual(preparedActions.slice(1), [{ action: 'CANCEL', principal: 3_000_000 }, { action: 'REFUND', principal: 3_000_000 }]);
 
   await db.accountSession.updateMany({ where: { accountId: login.data.id }, data: { expiresAt: new Date(0) } });
