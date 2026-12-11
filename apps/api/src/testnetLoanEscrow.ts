@@ -71,6 +71,22 @@ export class TestnetLoanEscrow {
     await Promise.allSettled(loans.map(({ requestId }) => this.reconcile(requestId)));
   }
 
+  async reconcileAll() {
+    const loans = await this.db.testnetEscrow.findMany({
+      where: {
+        contractId: this.deployment.contractId,
+        OR: [
+          { request: { status: { in: ['RESERVED', 'FUNDED', 'DISBURSED', 'REFUND_PENDING'] } } },
+          { pendingHash: { not: null }, pendingUntil: { gt: new Date(Date.now() - 600_000) } },
+        ],
+      },
+      select: { requestId: true },
+    });
+    const results = await Promise.allSettled(loans.map(({ requestId }) => this.reconcile(requestId)));
+    const failed = results.filter((entry) => entry.status === 'rejected').length;
+    return { checked: loans.length, succeeded: loans.length - failed, failed };
+  }
+
   async reconcile(requestId: string) {
     const active = await this.db.testnetEscrow.findUnique({
       where: { requestId }, include: { request: true, installments: escrowInstallments },

@@ -19,6 +19,8 @@ export interface AppDependencies {
   sampleDb?: PrismaClient;
   sampleLoanClock?: () => Date;
   legacySampleReviewerToken?: string;
+  testnetEscrow?: TestnetLoanEscrow;
+  testnetReputation?: TestnetReputation;
   checkDb: () => Promise<{ ok: boolean; error?: string }>;
   checkRpc: () => Promise<{
     ok: boolean;
@@ -26,6 +28,18 @@ export interface AppDependencies {
     latestLedger?: number;
     error?: string;
   }>;
+}
+
+export function createTestnetServices(config: AppConfig, sampleDb: PrismaClient) {
+  const deployment = config.testnetEscrow;
+  const registry = config.testnetReputation;
+  const reputation = registry ? new TestnetReputation(sampleDb, config.stellarRpcUrl,
+    registry.contractId, registry.oracleSecret, registry.commitmentKey) : undefined;
+  const escrow = deployment ? new TestnetLoanEscrow(sampleDb,
+    new TestnetEscrowRpc(config.stellarRpcUrl, deployment.contractId, deployment.assetIssuer,
+      deployment.signerSecret, registry?.contractId),
+    reputation) : undefined;
+  return { escrow, reputation };
 }
 
 function buildAllowedOrigins(webOrigin: string): string[] {
@@ -45,7 +59,16 @@ function buildAllowedOrigins(webOrigin: string): string[] {
   return Array.from(origins);
 }
 
-export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock, legacySampleReviewerToken }: AppDependencies): Express {
+export function createApp({
+  config,
+  checkDb,
+  checkRpc,
+  sampleDb,
+  sampleLoanClock,
+  legacySampleReviewerToken,
+  testnetEscrow,
+  testnetReputation,
+}: AppDependencies): Express {
   const app = express();
   const allowedOrigins = buildAllowedOrigins(config.webOrigin);
 
@@ -109,16 +132,11 @@ export function createApp({ config, checkDb, checkRpc, sampleDb, sampleLoanClock
     });
     app.use('/v1/auth', accountRouter(sampleDb));
     app.use('/v1/wallet', walletRouter(sampleDb, config.webOrigin));
-    const deployment = config.testnetEscrow;
-    const registry = config.testnetReputation;
-    const reputation = registry ? new TestnetReputation(sampleDb, config.stellarRpcUrl,
-      registry.contractId, registry.oracleSecret, registry.commitmentKey) : undefined;
-    const escrow = deployment ? new TestnetLoanEscrow(sampleDb,
-      new TestnetEscrowRpc(config.stellarRpcUrl, deployment.contractId, deployment.assetIssuer,
-        deployment.signerSecret, registry?.contractId),
-      reputation) : undefined;
+    const created = testnetEscrow || testnetReputation
+      ? { escrow: testnetEscrow, reputation: testnetReputation }
+      : createTestnetServices(config, sampleDb);
     app.use('/v1/sample-onboarding', sampleOnboardingRouter(sampleDb, sampleLoanClock, legacySampleReviewerToken,
-      escrow, config.sampleDocumentKey, reputation));
+      created.escrow, config.sampleDocumentKey, created.reputation));
   }
 
   return app;
