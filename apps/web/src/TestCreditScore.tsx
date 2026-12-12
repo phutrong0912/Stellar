@@ -39,12 +39,26 @@ export function TestCreditScore() {
           <table>
             <thead><tr><th scope="col">Tiêu chí</th><th scope="col">Điểm mẫu</th></tr></thead>
             <tbody>
-              {componentRows.map(([key, label, maximum]) => (
-                <tr key={key}>
-                  <th scope="row">{label}</th>
-                  <td>{breakdown[key] === null ? 'Chờ xác minh' : `${breakdown[key]}/${maximum}`}</td>
-                </tr>
-              ))}
+              {componentRows.map(([key, label, maximum]) => {
+                const points = breakdown[key];
+                const ratio = points === null || maximum <= 0 ? 0 : Math.min(100, Math.round((points / maximum) * 100));
+                const tone = points === null ? 'zero' : ratio >= 80 ? 'high' : ratio >= 50 ? 'mid' : ratio > 0 ? 'low' : 'zero';
+                return (
+                  <tr key={key}>
+                    <th scope="row">{label}</th>
+                    <td>
+                      <div className="score-table-cell">
+                        <span className="mono">{points === null ? 'Chờ xác minh' : `${points}/${maximum}`}</span>
+                        {points !== null && (
+                          <div className="score-bar-track score-bar-compact" aria-hidden="true">
+                            <span className={`score-bar-fill tone-${tone}`} style={{ width: `${ratio}%` }} />
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </details>
