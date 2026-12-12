@@ -42,6 +42,49 @@ function ReceiptLink({ hash, label }: { hash: string; label: string }) {
   return <a target="_blank" rel="noreferrer" href={'https://stellar.expert/explorer/testnet/tx/' + hash}>{label}</a>;
 }
 
+const lifecycleSteps = [
+  { key: 'OPEN_FOR_FUNDING', label: 'Đăng vay' },
+  { key: 'RESERVED', label: 'Giữ chỗ' },
+  { key: 'FUNDED', label: 'Khóa vốn' },
+  { key: 'DISBURSED', label: 'Giải ngân' },
+  { key: 'SETTLED', label: 'Tất toán' },
+] as const;
+
+function loanStepIndex(status: SampleLoanRequest['status']): number {
+  switch (status) {
+    case 'DRAFT': return -1;
+    case 'OPEN_FOR_FUNDING': return 0;
+    case 'RESERVED': return 1;
+    case 'FUNDED':
+    case 'REFUND_PENDING':
+    case 'REFUNDED': return 2;
+    case 'DISBURSED': return 3;
+    case 'SETTLED': return 4;
+    default: return 0;
+  }
+}
+
+function LoanTimeline({ status }: { status: SampleLoanRequest['status'] }) {
+  if (status === 'DRAFT' || status === 'CANCELLED' || status === 'EXPIRED') return null;
+  const current = loanStepIndex(status);
+  const halted = status === 'REFUND_PENDING' || status === 'REFUNDED';
+  return (
+    <ol className="loan-timeline" aria-label="Tiến trình khoản vay">
+      {lifecycleSteps.map((step, index) => {
+        const done = !halted && (index < current || (status === 'SETTLED' && index === current));
+        const active = index === current && status !== 'SETTLED';
+        const state = halted && active ? 'warn' : done ? 'done' : active ? 'active' : 'upcoming';
+        return (
+          <li key={step.key} className={`timeline-step is-${state}`}>
+            <span className="timeline-dot" aria-hidden="true">{done ? '✓' : index + 1}</span>
+            <span className="timeline-label">{step.label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Details({ item }: { item: SampleLoanRequest }) {
   const chain = item.escrow;
   const isTestnet = item.settlementMode === 'TESTNET';
@@ -54,6 +97,7 @@ function Details({ item }: { item: SampleLoanRequest }) {
         </div>
         <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' || item.status === 'DISBURSED' || item.status === 'SETTLED' ? 'pill pill-ok' : 'pill pill-neutral'}>{(isTestnet && chainLabels[item.status]) || statusLabels[item.status]}</span>
       </div>
+      <LoanTimeline status={item.status} />
       {item.riskStatus === 'DEFAULT_REVIEW' && <p><span className="pill pill-err">Đang xem xét nợ xấu</span></p>}
       {item.riskStatus === 'DEFAULTED' && <p><span className="pill pill-err">Đã xác nhận vỡ nợ</span></p>}
       {item.status === 'REFUND_PENDING' && item.refundLimit !== null && (

@@ -1058,6 +1058,50 @@ summary {
 .score-bar-fill.tone-low { background: #d97706; }
 .score-bar-fill.tone-zero { background: #dc2626; }
 
+/* Loan lifecycle 5-step timeline */
+.loan-timeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 10px 12px;
+  margin: 4px 0 10px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.timeline-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.timeline-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.timeline-step.is-done { color: #166534; font-weight: 600; }
+.timeline-step.is-done .timeline-dot { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.timeline-step.is-active { color: var(--primary); font-weight: 700; }
+.timeline-step.is-active .timeline-dot { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+.timeline-step.is-warn { color: #92400e; font-weight: 700; }
+.timeline-step.is-warn .timeline-dot { background: #fef3c7; border-color: #d97706; color: #92400e; }
+@media (max-width: 480px) {
+  .loan-timeline { gap: 4px; padding: 8px 6px; }
+  .timeline-label { font-size: 0.68rem; }
+}
+
 .workspace-overview {
   padding: clamp(1rem, 3vw, 2rem);
 }
