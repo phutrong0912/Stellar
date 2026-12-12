@@ -1238,6 +1238,68 @@ summary {
 :root[data-theme="dark"] a { color: #93c5fd; }
 :root[data-theme="dark"] .action-link { color: #ffffff; }
 
+/* Amortization principal/interest stacked bar chart */
+.amortization-chart {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.legend-dot.is-principal, .chart-seg.is-principal { background: var(--primary); }
+.legend-dot.is-interest, .chart-seg.is-interest { background: var(--nav-accent); }
+.chart-rows {
+  display: grid;
+  gap: 8px;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+.chart-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.chart-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+.chart-seg {
+  height: 100%;
+  transition: width var(--ease-ui);
+}
+.chart-value {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .workspace-overview {
   padding: clamp(1rem, 3vw, 2rem);
 }

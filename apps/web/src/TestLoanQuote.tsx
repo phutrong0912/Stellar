@@ -157,6 +157,29 @@ export function TestLoanQuote() {
             <>
               <p>Tổng lãi <strong>{money.format(quote.schedule.totalInterest)} tVND</strong> · Tổng trả{' '}
                 <strong>{money.format(quote.schedule.totalRepayable)} tVND</strong> · Phí dịch vụ 0 tVND</p>
+              <div className="amortization-chart" aria-label="Biểu đồ phân bổ gốc và lãi theo từng kỳ">
+                <div className="chart-legend">
+                  <span><i className="legend-dot is-principal" aria-hidden="true" /> Tiền gốc</span>
+                  <span><i className="legend-dot is-interest" aria-hidden="true" /> Tiền lãi</span>
+                </div>
+                <div className="chart-rows">
+                  {quote.schedule.rows.map((row, index) => {
+                    const total = Number(row.total) || 1;
+                    const principalPct = Math.round((Number(row.principal) / total) * 1000) / 10;
+                    const interestPct = Math.max(0, Math.round((100 - principalPct) * 10) / 10);
+                    return (
+                      <div className="chart-row" key={row.dueDate}>
+                        <span className="chart-label">Kỳ {index + 1}</span>
+                        <div className="chart-bar" role="img" aria-label={`Kỳ ${index + 1}: gốc ${money.format(row.principal)} tVND, lãi ${money.format(row.interest)} tVND`}>
+                          <span className="chart-seg is-principal" style={{ width: `${principalPct}%` }} />
+                          <span className="chart-seg is-interest" style={{ width: `${interestPct}%` }} />
+                        </div>
+                        <span className="chart-value mono">{money.format(row.total)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="loan-quote-table" tabIndex={0} role="region" aria-label="Lịch trả nợ mẫu">
                 <table>
                   <thead>
