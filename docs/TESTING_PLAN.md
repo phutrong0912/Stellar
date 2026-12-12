@@ -54,3 +54,5 @@ Kiểm thử mô phỏng trả trước một phần với ví dụ Fintech và 
 Kiểm thử cơ cấu nợ mô phỏng bằng SQLite và đồng hồ điều khiển. Kiểm tra tổng gốc và lãi bằng nghĩa vụ còn lại, chặn người cho vay ngoài khoản, chống gửi lặp, không áp dụng sau hai xác nhận, áp dụng đúng sau xác nhận thứ ba và giữ lịch sử quá hạn. Kiểm tra khoản trả nợ mới làm đề xuất đang chờ hết hiệu lực.
 
 - T11 kiểm tra trang Tổng quan là trang mặc định sau đăng nhập, có số liệu và liên kết phù hợp với bốn vai trò. Trên desktop và màn hình hẹp, kiểm tra dữ liệu trống, tải lại và lỗi API. Trong Testnet, kiểm tra ví thiếu XLM, thiếu trustline chính xác và hộp xem giao dịch trước khi ký. Đóng hộp xem không gọi gửi giao dịch. Đối chiếu địa chỉ nhận và phí `feeStroops` từ API, sau đó kiểm tra trạng thái riêng của khoản và biên nhận sau đối soát.
+
+Ca tạo SQLite mới của Prisma chạy qua cùng script với `npm run setup`. Ca này xác nhận script tạo được tệp và Prisma đọc được bảng sau khi đồng bộ schema. Trên Windows, ca kiểm thử đồng thời kiểm tra cơ chế dự phòng thư mục tạm.

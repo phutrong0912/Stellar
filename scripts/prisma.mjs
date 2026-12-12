@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prepareWindowsSqliteFile, prismaProcessEnv } from './prisma-env.mjs';
+import { prepareSqliteFile, prismaProcessEnv } from './prisma-env.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -42,7 +42,7 @@ const require = createRequire(path.join(apiDir, 'package.json'));
 const prismaCli = require.resolve('prisma/build/index.js');
 const args = process.argv.slice(2);
 const env = prismaProcessEnv(loadRootEnv(), rootDir);
-prepareWindowsSqliteFile(args, env.DATABASE_URL, apiDir);
+prepareSqliteFile(args, env.DATABASE_URL, apiDir);
 const result = spawnSync(process.execPath, [prismaCli, ...args], {
   cwd: apiDir,
   env,

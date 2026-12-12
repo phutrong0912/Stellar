@@ -57,9 +57,15 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 - Kiểm tra mô phỏng trả thêm 500.000 tVND theo ví dụ Fintech. Lãi phát sinh 9.912 tVND, gốc giảm 490.088 tVND và dư gốc còn 1.519.846 tVND. Lịch gốc và lịch mới đọc lại được trên SQLite, lịch Escrow giữ trạng thái đã đối soát.
 - Kiểm tra dời lịch trong mô phỏng qua ba vai trên SQLite. Hai lượt xác nhận giữ lịch cũ, lượt thứ ba áp dụng lịch mới và lưu khoản quá hạn từ lịch gốc. Một lần thanh toán được ghi nhận trong lúc chờ vô hiệu hóa đề xuất dựa trên dư nợ cũ.
 - Bổ sung worker đối soát nền (`apps/api/src/reconcileWorker.ts` + `TestnetLoanEscrow.reconcileAll()`) chạy theo `RECONCILE_INTERVAL_MS` khi bật `SETTLEMENT_MODE=TESTNET`, có khóa chống chồng chéo và kiểm thử đơn vị (`apps/api/test/reconcileWorker.test.ts`). Đã triển khai mới SAC `TVND`, `reputation` và `escrow` v3 trên Stellar Testnet và xác nhận bằng `npm run smoke` (`asset=TVND`, `db=true`, `rpc=true`, ledger `6195486`), `npm run lint`, `npm test` (18/18 shared, 9/9 api) và `npm run build`.
+- Chạy kiểm thử E2E ca **Xưởng in Mộc** trên deployment Testnet mới (khóa `3.000.000 TVND` trong `5,64s`, giải ngân `5,12s` phí `0.0038010 XLM`, trả 3 kỳ `2,54–2,83s` phí `0.0064–0.0090 XLM`, tx tất toán `8a8223989cc8f6022a0aab05fa0b6b3d70e04fe54f38276a97f41ebe1b192276`, SBT nâng phiên bản `1 → 4`). Cập nhật FE chuẩn Swiss Fintech, hiển thị số dư `TVND`/`XLM` trực tiếp trên `WalletPanel` và đồng bộ nhãn `Cấp vốn Testnet`.
 
 ## Kiểm tra Tổng quan và xem giao dịch
 
 - Chạy Chrome trên bản build với dữ liệu API và Freighter giả lập. Kiểm tra người vay và người duyệt tại 390 px, người cho vay và quản lý rủi ro tại 1440 px. Cả bốn vai trò mở đúng Tổng quan và không có cuộn ngang toàn trang ở kích thước đã thử.
 - Kiểm tra ca người vay đọc cảnh báo thiếu trustline, mở hộp xem giải ngân với phí 12.000 stroop, rồi đóng hộp. API gửi giao dịch không được gọi. Ca tích hợp API kiểm tra địa chỉ nhận và phí trong phản hồi chuẩn bị hoàn vốn.
 - Build và lint đạt. Kiểm thử dùng chung đạt 18/18, API đạt 8/9. Ca tạo SQLite mới của Prisma vẫn báo lỗi schema engine trong môi trường kiểm tra. Chưa dùng Freighter thật để ký Testnet trong lượt kiểm tra này.
+
+## Kiểm tra cài đặt SQLite lần đầu
+
+- Trên Linux, tái hiện lỗi schema engine với tệp SQLite chưa tồn tại và xác nhận Prisma đồng bộ thành công khi tệp rỗng đã được tạo. Áp dụng cơ chế chuẩn bị tệp sẵn có cho lệnh `db push` trên các hệ điều hành.
+- Sau bản sửa, `npm test` đạt 18/18 kiểm thử dùng chung và 9/9 kiểm thử API, gồm ca tạo SQLite mới tại đường dẫn có khoảng trắng và ký tự `&`. Kiểm tra dùng cơ sở dữ liệu tạm.
