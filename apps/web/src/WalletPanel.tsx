@@ -37,6 +37,9 @@ export function WalletPanel({ apiBase, address, config, active = true, onLinked 
   const [balances, setBalances] = useState<WalletBalances | null>(null);
   const [loadingBalances, setLoadingBalances] = useState(false);
   const [balanceError, setBalanceError] = useState('');
+  const [anchorMode, setAnchorMode] = useState<'DEPOSIT' | 'WITHDRAW'>('DEPOSIT');
+  const [anchorAmount, setAnchorAmount] = useState('3000000');
+  const [anchorPreviewed, setAnchorPreviewed] = useState(false);
 
   const loadBalances = useCallback(async (signal?: AbortSignal) => {
     if (!address) return;
@@ -163,6 +166,58 @@ export function WalletPanel({ apiBase, address, config, active = true, onLinked 
               Xem trên Stellar Expert
             </a>
           </div>
+          <details className="anchor-sandbox">
+            <summary>Mô phỏng cổng Anchor (SEP-24 Sandbox · Lộ trình sau MVP)</summary>
+            <p className="anchor-disclosure">
+              Minh họa luồng nạp/rút VNĐ ↔ {assetCode} qua Anchor theo chuẩn SEP-10/SEP-24. Chỉ mô phỏng giao diện, không phát sinh giao dịch VNĐ thật.
+            </p>
+            <div className="tool-switch" role="group" aria-label="Chọn chiều giao dịch Anchor">
+              <button type="button" aria-pressed={anchorMode === 'DEPOSIT'} onClick={() => { setAnchorMode('DEPOSIT'); setAnchorPreviewed(false); }}>
+                Nạp VNĐ → {assetCode}
+              </button>
+              <button type="button" aria-pressed={anchorMode === 'WITHDRAW'} onClick={() => { setAnchorMode('WITHDRAW'); setAnchorPreviewed(false); }}>
+                Rút {assetCode} → VNĐ
+              </button>
+            </div>
+            <div className="form-grid">
+              <label>
+                Số tiền mô phỏng ({anchorMode === 'DEPOSIT' ? 'VNĐ' : assetCode})
+                <input
+                  inputMode="numeric"
+                  value={anchorAmount}
+                  onChange={(event) => {
+                    setAnchorAmount(event.target.value.replace(/[^\d]/g, ''));
+                    setAnchorPreviewed(false);
+                  }}
+                />
+              </label>
+              <div className="service-status">
+                <span>Nhận dự kiến (tỷ giá 1:1 · phí 0)</span>
+                <strong className="mono">
+                  {numberFormat.format(Number(anchorAmount || '0'))} {anchorMode === 'DEPOSIT' ? assetCode : 'VNĐ'}
+                </strong>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!anchorAmount || Number(anchorAmount) <= 0}
+              onClick={() => setAnchorPreviewed(true)}
+            >
+              Xem quy trình SEP-10 / SEP-24 mẫu
+            </button>
+            {anchorPreviewed && (
+              <ol className="anchor-steps" role="status">
+                <li><strong>SEP-10:</strong> Ví <span className="mono">{address.slice(0, 6)}…{address.slice(-6)}</span> ký xác thực phiên với Anchor.</li>
+                <li><strong>SEP-24:</strong> {anchorMode === 'DEPOSIT'
+                  ? `Tạo mã chuyển khoản VietQR ${numberFormat.format(Number(anchorAmount))} VNĐ.`
+                  : `Khởi tạo lệnh rút ${numberFormat.format(Number(anchorAmount))} ${assetCode} về tài khoản ngân hàng.`}</li>
+                <li><strong>Stellar Ledger:</strong> {anchorMode === 'DEPOSIT'
+                  ? `Anchor phát hành ${numberFormat.format(Number(anchorAmount))} ${assetCode} qua trustline của ví.`
+                  : `Chuyển ${numberFormat.format(Number(anchorAmount))} ${assetCode} tới tài khoản Anchor và giải ngân VNĐ.`}</li>
+              </ol>
+            )}
+          </details>
         </div>
       ) : (
         <>
