@@ -196,4 +196,26 @@ Mở sẵn **3 cửa sổ trình duyệt tách biệt** để không phải đă
 | **5. Trả kỳ 3 & Tất toán (`1.020.067 TVND`)** | `2,54 giây` | `0.0063886 XLM` | `6212582` | [8a822398…1b192276](https://stellar.expert/explorer/testnet/tx/8a8223989cc8f6022a0aab05fa0b6b3d70e04fe54f38276a97f41ebe1b192276) |
 
 - **Cập nhật SBT tự động:** Chứng thực tín nhiệm trên [Reputation Registry](https://stellar.expert/explorer/testnet/contract/CCY4V5YFJ7R2TYVFHXHK6ZFTZ2MUF3VAYZZNFIFCBBFFKVXWJCDAWK7V) chuyển từ **phiên bản 1** (sau duyệt hồ sơ) lên **phiên bản 4** (sau khi đối soát đủ 3 kỳ trả nợ).
-- **Tổng thời gian xác nhận trung bình:** ~`3,7 giây/giao dịch`; **phí giải ngân và trả nợ:** `0,0038 – 0,0090 XLM/giao dịch` (đáp ứng yêu cầu N02 cho vay vi mô).
+- **Tổng thời gian xác nhận trung bình (Ca 1):** ~`3,7 giây/giao dịch`; **phí giải ngân và trả nợ:** `0,0038 – 0,0090 XLM/giao dịch` (đáp ứng yêu cầu N02 cho vay vi mô).
+
+### 8.2. Ca 2 — Khóa vốn rồi Người vay hủy nhận & Hoàn vốn 100% (`tn-cancel-52769`)
+- **Phân khúc:** Người hưởng lương (`salary-worker`) · Khoản vay `2.000.000 TVND / 2 tháng` · Ví: `GAMWO3NTOXI4OHPMVOSZFJQKUBISUSNJ2Q6TXIQSGYE4OZYHJ4DDF654`
+- **Mục đích chứng minh:** Khi vốn đã khóa trong Soroban Escrow nhưng người vay không nhận (hủy hoặc hết hạn 24 giờ), hợp đồng hoàn đủ 100% vốn gốc về đúng ví Người cho vay mà không qua trung gian.
+
+| Bước giao dịch | Thời gian xác nhận | Phí mạng thực tế | Ledger | Liên kết đối chiếu (Stellar Expert Testnet) |
+| --- | --- | --- | --- | --- |
+| **1. Khóa vốn (`FUND`, 2.000.000 TVND)** | `4,24 giây` | `0.4993280 XLM` *(khởi tạo storage)* | `6214583` | [4ce7ad03…a52bb910](https://stellar.expert/explorer/testnet/tx/4ce7ad03c0c7e1d8b9b7490dd7c05887bb4283a1464886bdd26fb4a8a52bb910) |
+| **2. Hủy & Hoàn vốn (`CANCEL/REFUND`, 2.000.000 TVND)** | `2,04 giây` | `0.0010005 XLM` | `6214584` | [0742cdc0…6fbc9b0f3](https://stellar.expert/explorer/testnet/tx/0742cdc05e70d4daeb15236aa3492cec8d07ee1e126430796b586426fbc9b0f3) |
+
+### 8.3. Ca 3 — Giải ngân, trả 1/3 kỳ rồi dừng không trả nợ (`tn-unpaid-52769`)
+- **Phân khúc:** Hộ kinh doanh (`small-business`) · Khoản vay `1.500.000 TVND / 3 tháng` · Ví: `GBMQADLLJG3JLMJZHELFAXHVIVGNWRXH6TPXBSB7V4DMRAICTHNXAF3N`
+- **Mục đích chứng minh:** Dòng tiền giải ngân & trả kỳ 1 minh bạch trên chuỗi; khi người vay dừng không trả kỳ 2 & 3, khoản giữ nguyên trạng thái `DISBURSED`, **API chặn ngay yêu cầu vay thứ 2 (`HTTP 409`)**, và khi quá hạn sẽ tự kích hoạt quy trình trừ điểm (mốc ngày 30/31) → hàng chờ nợ xấu ngày 91+ (`DEFAULT_REVIEW` → `DEFAULTED`) → Quỹ dự phòng hỗ trợ tối đa 30% dư gốc.
+
+| Bước giao dịch | Thời gian xác nhận | Phí mạng thực tế | Ledger | Liên kết đối chiếu (Stellar Expert Testnet) |
+| --- | --- | --- | --- | --- |
+| **1. Khóa vốn (`FUND`, 1.500.000 TVND)** | `2,68 giây` | `0.5539051 XLM` *(khởi tạo storage)* | `6214587` | [0cf8788c…3dfd570d](https://stellar.expert/explorer/testnet/tx/0cf8788c9ab7b5d2cc8ee5da4fb6ccc50a9f2808f563f4c44e3900923dfd570d) |
+| **2. Giải ngân (`DISBURSE`, 1.500.000 TVND)** | `3,76 giây` | `0.0037490 XLM` | `6214589` | [e45c7907…baa6ff44](https://stellar.expert/explorer/testnet/tx/e45c79072062d2f46a3d5ad1c32e0b93e6a59605f4227d596f8ec39dbaa6ff44) |
+| **3. Trả kỳ 1 (`510.033 TVND` = 495.033 gốc + 15.000 lãi)** | `2,21 giây` | `0.0088477 XLM` | `6214590` | [e84d7e43…e0452eee](https://stellar.expert/explorer/testnet/tx/e84d7e43f05aa74aa45481251882272413daaf797f70bdb1426ba72ee0452eee) |
+| **4. Kỳ 2 & Kỳ 3 (Chưa trả)** | — | — | — | Khoản giữ `DISBURSED`; thử tạo khoản mới bị chặn `HTTP 409` |
+
+> **Tài khoản đăng nhập xem nhanh cả 3 ca trên bản local (mật khẩu chung `TestnetDemo2026!`):** `tn-moc-01708` (đã tất toán đủ 3/3 kỳ, SBT v4), `tn-cancel-52769` (hủy & hoàn vốn 100%), `tn-unpaid-52769` (đang nợ 2/3 kỳ), `tn-lender-01708` (người cho vay của cả 3 ca).

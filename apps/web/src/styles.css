@@ -1238,6 +1238,167 @@ summary {
 :root[data-theme="dark"] a { color: #93c5fd; }
 :root[data-theme="dark"] .action-link { color: #ffffff; }
 
+/* Amortization principal/interest stacked bar chart */
+.amortization-chart {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.legend-dot.is-principal, .chart-seg.is-principal { background: var(--primary); }
+.legend-dot.is-interest, .chart-seg.is-interest { background: var(--nav-accent); }
+.chart-rows {
+  display: grid;
+  gap: 8px;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+}
+.chart-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.chart-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+.chart-seg {
+  height: 100%;
+  transition: width var(--ease-ui);
+}
+.chart-value {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Anchor SEP-24 Sandbox preview card */
+.anchor-sandbox {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-tint);
+}
+.anchor-sandbox[open] {
+  display: grid;
+  gap: 12px;
+}
+.anchor-disclosure {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.anchor-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+
+/* 4-step journey progress strip in WorkspaceOverview */
+.journey-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 10px 12px;
+  margin: 0 0 14px;
+  border-radius: 12px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.journey-step a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 0.84rem;
+  color: var(--muted);
+  transition: background-color var(--ease-ui), color var(--ease-ui);
+}
+.journey-step a:hover {
+  background: var(--primary-tint);
+}
+.journey-step.is-done a { color: #166534; font-weight: 600; }
+.journey-step.is-done .timeline-dot { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.journey-step.is-active a { color: var(--primary); font-weight: 700; }
+.journey-step.is-active .timeline-dot { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+:root[data-theme="dark"] .journey-step.is-done a { color: #86efac; }
+:root[data-theme="dark"] .journey-step.is-done .timeline-dot { background: #113524; border-color: #22c55e; color: #86efac; }
+@media (max-width: 680px) {
+  .journey-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Password visibility toggle & contract copy controls */
+.password-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.sample-intake .password-toggle {
+  min-height: 42px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+.contract-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+}
+.copy-chip {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--primary-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .copy-chip {
+  background: #162238;
+  color: #dbeafe;
+  border-color: var(--line-strong);
+}
+
 .workspace-overview {
   padding: clamp(1rem, 3vw, 2rem);
 }

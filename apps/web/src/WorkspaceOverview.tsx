@@ -137,6 +137,21 @@ export function WorkspaceOverview({ apiBase, account, borrowerCase, borrowerCase
       detail: payment ? money.format(payment.principal + payment.interest) + ' TVND' : undefined },
   ];
 
+  const borrowerSteps = [
+    { label: 'Liên kết ví', page: 'vi', done: Boolean(walletAddress) },
+    { label: 'Xác minh hồ sơ', page: 'ho-so', done: borrowerCase?.status === 'VERIFIED' },
+    { label: 'Chứng thực SBT', page: 'ket-qua', done: Boolean(assessment) },
+    { label: 'Vay & trả nợ', page: 'yeu-cau-vay', done: settled.length > 0 || active.some((l) => l.status === 'DISBURSED') },
+  ];
+  const lenderSteps = [
+    { label: 'Liên kết ví', page: 'vi', done: Boolean(walletAddress) },
+    { label: 'Chọn & giữ chỗ', page: 'yeu-cau-vay', done: reservations.length > 0 || loans.length > 0 },
+    { label: 'Khóa vốn Escrow', page: 'yeu-cau-vay', done: loans.some((l) => ['FUNDED', 'DISBURSED', 'SETTLED'].includes(l.status)) },
+    { label: 'Nhận gốc & lãi', page: 'yeu-cau-vay', done: settled.length > 0 },
+  ];
+  const journeySteps = borrower ? borrowerSteps : lenderSteps;
+  const activeStepIdx = journeySteps.findIndex((step) => !step.done);
+
   return (
     <section className="card workspace-overview" aria-labelledby="overview-title">
       <div className="section-heading">
@@ -152,6 +167,21 @@ export function WorkspaceOverview({ apiBase, account, borrowerCase, borrowerCase
           }}>Cập nhật</button>}
         </div>
       </div>
+      {customer && (
+        <ol className="journey-stepper" aria-label="Tiến trình sử dụng nền tảng">
+          {journeySteps.map((step, index) => {
+            const state = step.done ? 'done' : index === activeStepIdx ? 'active' : 'upcoming';
+            return (
+              <li key={step.label} className={`journey-step is-${state}`}>
+                <a href={'#' + step.page}>
+                  <span className="timeline-dot" aria-hidden="true">{step.done ? '✓' : index + 1}</span>
+                  <span>{step.label}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {error && <p role="alert" className="pill pill-err">{error}</p>}
       {!error && (canLoadLoans && !overview || !customer && !cards) && <p role="status">Đang tải tổng quan…</p>}
       <div className="overview-grid">

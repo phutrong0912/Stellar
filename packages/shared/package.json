@@ -14,6 +14,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.json && tsx --test test/fintech.test.ts test/testLoanQuote.test.ts"
+    "test": "tsc -p tsconfig.json && tsx --test test/fintech.test.ts test/testLoanQuote.test.ts test/usageEdgeCases.test.ts"
   }
 }

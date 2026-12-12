@@ -70,6 +70,17 @@ export function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [borrowerCase, setBorrowerCase] = useState<SampleCase | null>(null);
   const [borrowerCaseLoaded, setBorrowerCaseLoaded] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function copyContractId(id: string) {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((current) => current === id ? null : current), 2000);
+    } catch {
+      setCopiedId(null);
+    }
+  }
   const receiveBorrowerCase = useCallback((record: SampleCase | null) => {
     setBorrowerCase(record);
     setBorrowerCaseLoaded(true);
@@ -390,27 +401,55 @@ export function App() {
                 {config?.reputationContractId && (
                   <div className="service-status service-status-wide">
                     <span>Hợp đồng SBT Reputation</span>
-                    <a
-                      className="mono contract-link"
-                      href={`https://stellar.expert/explorer/testnet/contract/${config.reputationContractId}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {config.reputationContractId}
-                    </a>
+                    <div className="contract-row">
+                      <a
+                        className="mono contract-link"
+                        href={`https://stellar.expert/explorer/testnet/contract/${config.reputationContractId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {config.reputationContractId}
+                      </a>
+                      <button type="button" className="secondary copy-chip" onClick={() => void copyContractId(config.reputationContractId!)}>
+                        {copiedId === config.reputationContractId ? 'Đã sao chép' : 'Sao chép'}
+                      </button>
+                    </div>
                   </div>
                 )}
                 {config?.escrowContractId && (
                   <div className="service-status service-status-wide">
                     <span>Hợp đồng Soroban Escrow</span>
-                    <a
-                      className="mono contract-link"
-                      href={`https://stellar.expert/explorer/testnet/contract/${config.escrowContractId}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {config.escrowContractId}
-                    </a>
+                    <div className="contract-row">
+                      <a
+                        className="mono contract-link"
+                        href={`https://stellar.expert/explorer/testnet/contract/${config.escrowContractId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {config.escrowContractId}
+                      </a>
+                      <button type="button" className="secondary copy-chip" onClick={() => void copyContractId(config.escrowContractId!)}>
+                        {copiedId === config.escrowContractId ? 'Đã sao chép' : 'Sao chép'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {config?.assetSacId && (
+                  <div className="service-status service-status-wide">
+                    <span>Hợp đồng tài sản SAC ({config.assetCode})</span>
+                    <div className="contract-row">
+                      <a
+                        className="mono contract-link"
+                        href={`https://stellar.expert/explorer/testnet/contract/${config.assetSacId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {config.assetSacId}
+                      </a>
+                      <button type="button" className="secondary copy-chip" onClick={() => void copyContractId(config.assetSacId!)}>
+                        {copiedId === config.assetSacId ? 'Đã sao chép' : 'Sao chép'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
