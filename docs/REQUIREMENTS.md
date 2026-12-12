@@ -19,3 +19,5 @@
 Vai trò API gồm `BORROWER`, `LENDER`, `REVIEWER` và `OPERATOR`. Ma trận kiểm thử nằm tại [TESTING_PLAN.md](TESTING_PLAN.md).
 
 - Trang Tổng quan sau đăng nhập dùng dữ liệu theo phiên và vai trò. Người vay xem ví, hồ sơ, tín nhiệm, khoản đang mở và kỳ trả. Người cho vay xem lượt giữ chỗ, khoản chờ giải ngân hoặc hoàn vốn và kỳ nhận tiền. Người duyệt và quản lý rủi ro xem số lượng việc chờ xử lý từ các hàng chờ hiện có.
+
+- Tổng quan, hồ sơ người vay, hàng chờ duyệt và danh sách khoản vay tự làm mới khi người dùng quay lại tab. Giao dịch Testnet đang chờ được kiểm tra định kỳ khi tab hiện. Chỉ hiển thị xác nhận khi API có dữ liệu đã đối soát.
