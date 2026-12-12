@@ -56,3 +56,5 @@ Kiểm thử cơ cấu nợ mô phỏng bằng SQLite và đồng hồ điều k
 - T11 kiểm tra trang Tổng quan là trang mặc định sau đăng nhập, có số liệu và liên kết phù hợp với bốn vai trò. Trên desktop và màn hình hẹp, kiểm tra dữ liệu trống, tải lại và lỗi API. Trong Testnet, kiểm tra ví thiếu XLM, thiếu trustline chính xác và hộp xem giao dịch trước khi ký. Đóng hộp xem không gọi gửi giao dịch. Đối chiếu địa chỉ nhận và phí `feeStroops` từ API, sau đó kiểm tra trạng thái riêng của khoản và biên nhận sau đối soát.
 
 Ca tạo SQLite mới của Prisma chạy qua cùng script với `npm run setup`. Ca này xác nhận script tạo được tệp và Prisma đọc được bảng sau khi đồng bộ schema. Trên Windows, ca kiểm thử đồng thời kiểm tra cơ chế dự phòng thư mục tạm.
+
+- T11 kiểm tra khi quay lại tab sau lúc đổi trạng thái hồ sơ hoặc giữ chỗ từ tài khoản khác. Kiểm tra chỉ tải một lần khi focus và visibility đổi gần nhau, giữ dữ liệu nhập, không đọc khi tab ẩn, tự kiểm tra giao dịch đang chờ và ngừng sau khi xác nhận.

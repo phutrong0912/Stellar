@@ -69,3 +69,8 @@ Lộ trình được tinh gọn thành **6 pha thực tế** cho đội ngũ Fin
 
 - Trên Linux, tái hiện lỗi schema engine với tệp SQLite chưa tồn tại và xác nhận Prisma đồng bộ thành công khi tệp rỗng đã được tạo. Áp dụng cơ chế chuẩn bị tệp sẵn có cho lệnh `db push` trên các hệ điều hành.
 - Sau bản sửa, `npm test` đạt 18/18 kiểm thử dùng chung và 9/9 kiểm thử API, gồm ca tạo SQLite mới tại đường dẫn có khoảng trắng và ký tự `&`. Kiểm tra dùng cơ sở dữ liệu tạm.
+
+## Kiểm tra làm mới khi quay lại tab
+
+- Dùng sự kiện focus, visibility và bộ hẹn giờ giả lập để kiểm tra bỏ qua tab ẩn, gộp các tín hiệu đến khi yêu cầu đang chạy, tiếp tục tải khi tab hiện và hủy yêu cầu cùng bộ hẹn giờ khi rời màn hình.
+- Kiểm tra kiểu và bản build của workspace. Chưa chạy lại giao dịch đầu cuối bằng Freighter trên Testnet cho thay đổi này.

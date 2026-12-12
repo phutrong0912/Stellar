@@ -1,3 +1,4 @@
+import { watchVisibleRefresh } from './visibleRefresh.js';
 import { useEffect, useState } from 'react';
 import { WorkspaceCover } from './WorkspaceCover.js';
 import { SampleCaseDocuments } from './SampleCaseDocuments.js';
@@ -31,7 +32,7 @@ const reviewOptions: { decision: SampleDecision; label: string; tone: string }[]
 
 const borrowerHints = {
   DRAFT: 'Tải chứng từ lên hoặc dùng mẫu để thử, sau đó gửi hồ sơ để duyệt.',
-  SUBMITTED: 'Sau khi người duyệt lưu kết quả, chọn Tải lại hồ sơ để xem kết quả.',
+  SUBMITTED: 'Hồ sơ tự cập nhật khi bạn quay lại tab. Bạn cũng có thể chọn Tải lại hồ sơ.',
   NEEDS_INFO: 'Thêm chứng từ theo yêu cầu rồi gửi lại hồ sơ.',
   VERIFIED: 'Mở Kết quả tín nhiệm để xem điểm và bước tiếp theo.',
   REJECTED: 'Mở lịch sử xử lý để xem kết quả duyệt.',
@@ -85,19 +86,18 @@ function Borrower({ apiBase, catalog, onCase }: {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const controller = new AbortController();
-    request<SampleCase>(apiBase, '/case', undefined, controller.signal)
-      .then(setRecord)
-      .catch((err: unknown) => {
-        if (!controller.signal.aborted && !(err instanceof RequestError && err.status === 404)) {
-          setError(message(err));
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [apiBase]);
+    if (busy) return;
+    return watchVisibleRefresh(async (signal) => {
+      try {
+        const next = await request<SampleCase>(apiBase, '/case', undefined, signal);
+        if (!signal.aborted) setRecord((current) => current && current.version > next.version ? current : next);
+      } catch (err) {
+        if (!signal.aborted && !(err instanceof RequestError && err.status === 404)) setError(message(err));
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    });
+  }, [apiBase, busy]);
 
   useEffect(() => {
     if (!loading) onCase(record);
@@ -281,12 +281,16 @@ function Reviewer({ apiBase }: { apiBase: string }) {
   }
 
   useEffect(() => {
-    const controller = new AbortController();
-    request<SampleCaseSummary[]>(apiBase, '/review/cases', undefined, controller.signal)
-      .then(setQueue)
-      .catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); });
-    return () => controller.abort();
-  }, [apiBase]);
+    if (busy) return;
+    return watchVisibleRefresh(async (signal) => {
+      try {
+        const next = await request<SampleCaseSummary[]>(apiBase, '/review/cases', undefined, signal);
+        if (!signal.aborted) setQueue(next);
+      } catch (err) {
+        if (!signal.aborted) setError(message(err));
+      }
+    });
+  }, [apiBase, busy]);
 
   async function act(action: () => Promise<void>) {
     setError('');

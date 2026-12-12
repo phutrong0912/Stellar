@@ -1,10 +1,11 @@
 import { getNetworkDetails, signTransaction } from '@stellar/freighter-api';
+import { watchVisibleRefresh } from './visibleRefresh.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   sampleLoanPurposes, STELLAR_TESTNET_PASSPHRASE, type TestnetEscrowAction, type PublicAccountRole, type SampleApplicantId, type SampleLoanOverview,
   type SampleAssessment, type SampleLoanPreview, type SampleLoanPurpose, type SampleLoanRequest,
 } from '@stellar-p2p/shared';
-import { message, request } from './sampleApi.js';
+import { message, request, RequestError } from './sampleApi.js';
 import { SamplePrepayment } from './SamplePrepayment.js';
 
 const route = '/loan-requests';
@@ -41,6 +42,49 @@ function ReceiptLink({ hash, label }: { hash: string; label: string }) {
   return <a target="_blank" rel="noreferrer" href={'https://stellar.expert/explorer/testnet/tx/' + hash}>{label}</a>;
 }
 
+const lifecycleSteps = [
+  { key: 'OPEN_FOR_FUNDING', label: 'Đăng vay' },
+  { key: 'RESERVED', label: 'Giữ chỗ' },
+  { key: 'FUNDED', label: 'Khóa vốn' },
+  { key: 'DISBURSED', label: 'Giải ngân' },
+  { key: 'SETTLED', label: 'Tất toán' },
+] as const;
+
+function loanStepIndex(status: SampleLoanRequest['status']): number {
+  switch (status) {
+    case 'DRAFT': return -1;
+    case 'OPEN_FOR_FUNDING': return 0;
+    case 'RESERVED': return 1;
+    case 'FUNDED':
+    case 'REFUND_PENDING':
+    case 'REFUNDED': return 2;
+    case 'DISBURSED': return 3;
+    case 'SETTLED': return 4;
+    default: return 0;
+  }
+}
+
+function LoanTimeline({ status }: { status: SampleLoanRequest['status'] }) {
+  if (status === 'DRAFT' || status === 'CANCELLED' || status === 'EXPIRED') return null;
+  const current = loanStepIndex(status);
+  const halted = status === 'REFUND_PENDING' || status === 'REFUNDED';
+  return (
+    <ol className="loan-timeline" aria-label="Tiến trình khoản vay">
+      {lifecycleSteps.map((step, index) => {
+        const done = !halted && (index < current || (status === 'SETTLED' && index === current));
+        const active = index === current && status !== 'SETTLED';
+        const state = halted && active ? 'warn' : done ? 'done' : active ? 'active' : 'upcoming';
+        return (
+          <li key={step.key} className={`timeline-step is-${state}`}>
+            <span className="timeline-dot" aria-hidden="true">{done ? '✓' : index + 1}</span>
+            <span className="timeline-label">{step.label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function Details({ item }: { item: SampleLoanRequest }) {
   const chain = item.escrow;
   const isTestnet = item.settlementMode === 'TESTNET';
@@ -53,6 +97,7 @@ function Details({ item }: { item: SampleLoanRequest }) {
         </div>
         <span className={item.status === 'FUNDED' || item.status === 'REFUNDED' || item.status === 'DISBURSED' || item.status === 'SETTLED' ? 'pill pill-ok' : 'pill pill-neutral'}>{(isTestnet && chainLabels[item.status]) || statusLabels[item.status]}</span>
       </div>
+      <LoanTimeline status={item.status} />
       {item.riskStatus === 'DEFAULT_REVIEW' && <p><span className="pill pill-err">Đang xem xét nợ xấu</span></p>}
       {item.riskStatus === 'DEFAULTED' && <p><span className="pill pill-err">Đã xác nhận vỡ nợ</span></p>}
       {item.status === 'REFUND_PENDING' && item.refundLimit !== null && (
@@ -142,9 +187,10 @@ function RepaymentSchedule({ item, busy, onPay }: {
   );
 }
 
-function RepaymentHistory({ loans, confirmedLoanId }: {
+function RepaymentHistory({ loans, confirmedLoanId, confirmation }: {
   loans: { item: SampleLoanRequest; settledAt: string }[];
   confirmedLoanId?: string;
+  confirmation?: string;
 }) {
   return (
     <section className="repayment-history" aria-labelledby="repayment-history-heading">
@@ -158,6 +204,7 @@ function RepaymentHistory({ loans, confirmedLoanId }: {
             {money.format(item.principal)} TVND · {purposeLabels[item.purpose]} · Tất toán ngày{' '}
             <time dateTime={settledAt}>{historyDate.format(new Date(settledAt))}</time>
           </summary>
+          {confirmedLoanId === item.id && confirmation && <p role="status">{confirmation}</p>}
           {item.riskStatus === 'DEFAULTED' && <p>Khoản này đã từng được xác nhận vỡ nợ.</p>}
           <RepaymentSchedule item={item} busy={false} />
         </details>
@@ -181,8 +228,12 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
   const [preview, setPreview] = useState<{ key: string; data: SampleLoanPreview } | null>(null);
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [refreshError, setRefreshError] = useState('');
   const [busy, setBusy] = useState(false);
   const [chainFeedback, setChainFeedback] = useState<{ loanId: string; text: string; error?: boolean }>();
+  const [pendingChain, setPendingChain] = useState<{
+    loanId: string; action: TestnetEscrowAction; installment?: number; expiresAt: string;
+  }>();
   const [transfer, setTransfer] = useState<{
     item: SampleLoanRequest; action: TestnetEscrowAction; installment?: number; prepared: PreparedTransfer;
   }>();
@@ -222,11 +273,33 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
   }, [overview, onAssessment]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    request<SampleLoanOverview>(apiBase, route, undefined, controller.signal)
-      .then(setOverview).catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); });
-    return () => controller.abort();
-  }, [apiBase]);
+    if (busy || transfer) return;
+    return watchVisibleRefresh(async (signal) => {
+      try {
+        const next = await request<SampleLoanOverview>(apiBase, route, undefined, signal);
+        if (signal.aborted) return;
+        setOverview(next);
+        setRefreshError('');
+        if (!pendingChain) return;
+        const updated = [...next.mine, ...next.lending, ...next.marketplace].find(({ id }) => id === pendingChain.loanId);
+        const escrow = updated?.escrow;
+        const confirmedAt = pendingChain.action === 'FUND' ? escrow?.fundedAt
+          : pendingChain.action === 'DISBURSE' ? escrow?.disbursedAt
+          : pendingChain.action === 'REPAY' ? escrow?.installments.find((row) => row.number === pendingChain.installment)?.paidAt
+          : escrow?.refundedAt;
+        if (confirmedAt) {
+          setChainFeedback({ loanId: pendingChain.loanId, text: updated?.status === 'SETTLED'
+            ? 'Đã xác nhận · Khoản vay đã tất toán.' : 'Đã xác nhận · Stellar Testnet đã ghi nhận giao dịch.' });
+          setPendingChain(undefined);
+        } else if (Date.now() > Date.parse(pendingChain.expiresAt) + 15_000 && !escrow?.needsReconciliation) {
+          setChainFeedback({ loanId: pendingChain.loanId, text: 'Chưa thấy xác nhận trên Stellar sau khi giao dịch hết hiệu lực. Kiểm tra biên nhận và trạng thái khoản vay trước khi thử lại.' });
+          setPendingChain(undefined);
+        }
+      } catch (err) {
+        if (!signal.aborted) setRefreshError(message(err));
+      }
+    }, pendingChain ? 5_000 : undefined);
+  }, [apiBase, busy, pendingChain, transfer]);
 
   async function act(action?: { path: string; body: object }) {
     setBusy(true);
@@ -243,6 +316,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
   }
 
   async function actChain(item: SampleLoanRequest, action: TestnetEscrowAction, installment?: number) {
+    if (pendingChain) return;
     setBusy(true);
     setError('');
     setPreview(null);
@@ -280,7 +354,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
       if (Date.parse(prepared.expiresAt) <= Date.now()) {
         throw new Error('Bản xem đã hết hiệu lực. Hãy chuẩn bị lại giao dịch.');
       }
-      report('Đang chờ bạn ký trong Freighter…');
+      report('Chờ ký · Xác nhận trong Freighter.');
       const signed = await signTransaction(prepared.xdr, {
         address: prepared.address, networkPassphrase: STELLAR_TESTNET_PASSPHRASE,
       });
@@ -289,26 +363,15 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
       }
       submitting = true;
       await request(apiBase, path + '/submit', { action, signedXdr: signed.signedTxXdr });
-      report('Đã gửi giao dịch. Đang chờ đối soát Stellar Testnet…');
-      for (let attempt = 0; attempt < 6; attempt += 1) {
-        if (attempt > 0) await new Promise((done) => setTimeout(done, 2_000));
-        const result = await request<SampleLoanOverview>(apiBase, route);
-        setOverview(result);
-        const updated = [...result.mine, ...result.lending, ...result.marketplace].find((row) => row.id === item.id);
-        const settled = action === 'FUND' ? updated?.escrow?.fundedAt : action === 'DISBURSE' ? updated?.escrow?.disbursedAt
-          : action === 'REPAY' ? updated?.escrow?.installments.find((row) => row.number === installment)?.paidAt
-          : updated?.escrow?.refundedAt;
-        if (settled) {
-          report(updated?.status === 'SETTLED' ? 'Đã tất toán sau xác nhận của Stellar Testnet.' : 'Stellar Testnet đã xác nhận giao dịch.');
-          return;
-        }
-      }
-      report('Đang chờ đối soát. Tải lại yêu cầu vay để kiểm tra trước khi ký lại.');
+      report('Đã gửi · Chờ đối soát trên Stellar Testnet.');
+      setPendingChain({ loanId: item.id, action, installment, expiresAt: prepared.expiresAt });
     } catch (err) {
       report(submitting
         ? (err instanceof Error ? err.message + ' ' : '') + 'Tải lại yêu cầu vay để kiểm tra trạng thái trước khi ký lại.'
         : err instanceof Error ? err.message : message(err), true);
-      if (submitting || action === 'DISBURSE') await request<SampleLoanOverview>(apiBase, route).then(setOverview).catch(() => undefined);
+      if (submitting && (!(err instanceof RequestError) || err.status >= 500)) {
+        setPendingChain({ loanId: item.id, action, installment, expiresAt: prepared.expiresAt });
+      }
     } finally {
       setBusy(false);
     }
@@ -363,7 +426,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         ? ongoing ? 'Theo dõi tiến độ của khoản vay đang mở. Sau khi giải ngân, bạn có thể ký trả từng kỳ tại đây.'
           : 'Chọn số tiền và kỳ hạn để xem hạn mức, lãi và số tiền phải trả trước khi đăng.'
         : 'Xem kết quả tín nhiệm mẫu và điều khoản trước khi giữ chỗ. Các thời hạn hiển thị theo giờ Việt Nam.'}</p>
-      {error && <p role="alert" className="pill pill-err">{error}</p>}
+      {(error || refreshError) && <p role="alert" className="pill pill-err">{error || refreshError}</p>}
       <dialog ref={transferDialog} className="card transfer-dialog" aria-labelledby="transfer-title"
         onCancel={() => setTransfer(undefined)}>
         {transfer && (
@@ -398,7 +461,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         {role === 'LENDER' && overview && !overview.testnet && <p role="status">Số dư vốn mẫu có thể dùng <strong>{money.format(overview.availableSampleFunds)} tVND</strong></p>}
         <button className="secondary" type="button" disabled={busy} onClick={() => void act()}>Tải lại yêu cầu vay</button>
       </div>
-      {!overview && !error && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
+      {!overview && !error && !refreshError && <p role="status">Đang tải yêu cầu vay mẫu…</p>}
       {role === 'BORROWER' && !!overview?.savedLimits.length && (
         <details className="note">
           <summary>Hạn mức đã tính theo kỳ hạn</summary>
@@ -464,7 +527,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
         <article key={item.id} className="note loan-item">
           <Details item={item} />
           {renderChainFeedback(item)}
-          <RepaymentSchedule item={item} busy={busy} onPay={(installment) => void actChain(item, 'REPAY', installment)} />
+          <RepaymentSchedule item={item} busy={busy || !!pendingChain} onPay={(installment) => void actChain(item, 'REPAY', installment)} />
           {item.status === 'DISBURSED' && item.settlementMode === 'TESTNET' && item.escrow?.installments.length === item.termMonths && (
             <>
               <SamplePrepayment apiBase={apiBase} loanId={item.id} />
@@ -486,12 +549,12 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
           )}
           {item.settlementMode === 'TESTNET' && item.status === 'FUNDED' && (
             <>
-              <button type="button" disabled={busy} onClick={() => void actChain(item, 'DISBURSE')}>Ký ví nhận tiền giải ngân</button>
-              <button className="secondary" type="button" disabled={busy} onClick={() => void actChain(item, 'CANCEL')}>Ký hủy và hoàn vốn</button>
+              <button type="button" disabled={busy || !!pendingChain} onClick={() => void actChain(item, 'DISBURSE')}>Ký ví nhận tiền giải ngân</button>
+              <button className="secondary" type="button" disabled={busy || !!pendingChain} onClick={() => void actChain(item, 'CANCEL')}>Ký hủy và hoàn vốn</button>
             </>
           )}
           {item.escrow && item.status === 'REFUND_PENDING' && item.refundLimit !== null && (
-            <button className="secondary" type="button" disabled={busy} onClick={() => void actChain(item, 'CANCEL')}>Ký xác nhận hoàn vốn cho người cho vay</button>
+            <button className="secondary" type="button" disabled={busy || !!pendingChain} onClick={() => void actChain(item, 'CANCEL')}>Ký xác nhận hoàn vốn cho người cho vay</button>
           )}
           {!item.escrow && (item.status === 'DRAFT' || item.status === 'OPEN_FOR_FUNDING' || item.status === 'RESERVED' || item.status === 'FUNDED') && (
             <button className="secondary" type="button" disabled={busy} onClick={() => void act({
@@ -517,7 +580,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
                 {item.settlementMode === 'TESTNET' ? 'Tôi xác nhận điều khoản và đồng ý khóa đủ TVND vào Escrow' : 'Tôi xác nhận điều khoản và đồng ý khóa đủ vốn mẫu'}
               </label>
               {item.settlementMode === 'TESTNET' ? (
-                <button type="button" disabled={busy || !confirmed.includes(item.id)}
+                <button type="button" disabled={busy || !!pendingChain || !confirmed.includes(item.id)}
                   onClick={() => void actChain(item, 'FUND')}>Ký ví cấp vốn vào Escrow</button>
               ) : (
                 <>
@@ -552,7 +615,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
           <RepaymentSchedule item={item} busy={busy} />
           {item.status === 'DISBURSED' && item.settlementMode === 'TESTNET' && <p><a href="#co-cau-no">Xem đề xuất cơ cấu nợ</a></p>}
           {item.status === 'REFUND_PENDING' && item.settlementMode === 'TESTNET' && (
-            <button type="button" disabled={busy || (!!item.escrow?.acceptUntil && Date.parse(item.escrow.acceptUntil) > Date.now())}
+            <button type="button" disabled={busy || !!pendingChain || (!!item.escrow?.acceptUntil && Date.parse(item.escrow.acceptUntil) > Date.now())}
               onClick={() => void actChain(item, 'REFUND')}>Ký ví nhận lại vốn</button>
           )}
           {item.status === 'REFUND_PENDING' && item.settlementMode === 'MOCK' && (
@@ -562,7 +625,7 @@ export function SampleLoanRequests({ apiBase, role, applicantId, onAssessment }:
           )}
         </article>
       ))}
-      {role === 'BORROWER' && overview && <RepaymentHistory loans={repaymentHistory} confirmedLoanId={chainFeedback?.loanId} />}
+      {role === 'BORROWER' && overview && <RepaymentHistory loans={repaymentHistory} confirmedLoanId={chainFeedback?.loanId} confirmation={chainFeedback?.text} />}
     </section>
   );
 }

@@ -1007,6 +1007,237 @@ summary {
   }
 }
 
+/* Score breakdown visual bars (14 criteria) */
+.score-breakdown-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+.score-breakdown-item {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.score-breakdown-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+.score-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.score-bar-compact {
+  width: 88px;
+  flex: 0 0 88px;
+}
+.score-table-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.score-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width var(--ease-ui);
+}
+.score-bar-fill.tone-high { background: #16a34a; }
+.score-bar-fill.tone-mid { background: var(--primary); }
+.score-bar-fill.tone-low { background: #d97706; }
+.score-bar-fill.tone-zero { background: #dc2626; }
+
+/* Loan lifecycle 5-step timeline */
+.loan-timeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 10px 12px;
+  margin: 4px 0 10px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.timeline-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.timeline-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.timeline-step.is-done { color: #166534; font-weight: 600; }
+.timeline-step.is-done .timeline-dot { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.timeline-step.is-active { color: var(--primary); font-weight: 700; }
+.timeline-step.is-active .timeline-dot { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+.timeline-step.is-warn { color: #92400e; font-weight: 700; }
+.timeline-step.is-warn .timeline-dot { background: #fef3c7; border-color: #d97706; color: #92400e; }
+@media (max-width: 480px) {
+  .loan-timeline { gap: 4px; padding: 8px 6px; }
+  .timeline-label { font-size: 0.68rem; }
+}
+
+/* Enhanced WorkspaceOverview KPI accents */
+.overview-subtitle {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.overview-tile[data-tone="ok"] { border-top: 3px solid #16a34a; }
+.overview-tile[data-tone="info"] { border-top: 3px solid var(--primary); }
+.overview-tile[data-tone="warn"] { border-top: 3px solid #d97706; }
+
+/* Theme toggle button */
+.entry-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--ease-ui), border-color var(--ease-ui), color var(--ease-ui);
+}
+.theme-toggle-hero {
+  background: rgba(15, 36, 64, 0.56);
+  border: 1px solid rgba(216, 243, 249, 0.34);
+  color: #f4f9ff;
+}
+.theme-toggle-hero:hover {
+  background: rgba(15, 36, 64, 0.82);
+}
+
+/* Swiss Fintech Dark Mode */
+:root[data-theme="dark"] {
+  --ink: #eef4fc;
+  --canvas: #0b1324;
+  --surface-tint: #162238;
+  --line: #253654;
+  --line-strong: #395078;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-text: #93c5fd;
+  --primary-tint: #172a4a;
+  --primary-border: #3b63a1;
+  --aqua-tint: #103247;
+  --aqua-ink: #7dd3fc;
+  --nav-accent: #38bdf8;
+  --cover: #081224;
+  --muted: #9eb3cf;
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35), 0 10px 24px -12px rgba(0, 0, 0, 0.5);
+  --shadow-interactive: 0 4px 14px -4px rgba(59, 130, 246, 0.45);
+  color-scheme: dark;
+}
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .sample-loans .loan-item,
+:root[data-theme="dark"] .sample-intake .sample-document-list,
+:root[data-theme="dark"] .overview-tile {
+  background: #111c30;
+}
+:root[data-theme="dark"] .workspace-nav {
+  background: #0d182b;
+  border: 1px solid var(--line);
+}
+:root[data-theme="dark"] .workspace-nav a[aria-current="page"] {
+  background: #1d355e;
+  color: #f0f6ff;
+}
+:root[data-theme="dark"] .workspace-header button,
+:root[data-theme="dark"] .sample-intake button.secondary:not(:disabled),
+:root[data-theme="dark"] .sample-intake .document-action,
+:root[data-theme="dark"] .tool-switch button[aria-pressed="true"] {
+  background: #162238;
+  color: #dbeafe;
+  border-color: var(--line-strong);
+}
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] .sample-intake input:not([type="radio"], [type="checkbox"]),
+:root[data-theme="dark"] .sample-intake select,
+:root[data-theme="dark"] .sample-intake textarea,
+:root[data-theme="dark"] .sample-tools select,
+:root[data-theme="dark"] .sample-tools input {
+  background: #0d1729;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+:root[data-theme="dark"] label,
+:root[data-theme="dark"] .auth-card small,
+:root[data-theme="dark"] .sample-loans .note {
+  color: #cbd5e1;
+}
+:root[data-theme="dark"] th {
+  background: #162238;
+  color: #cbd5e1;
+}
+:root[data-theme="dark"] .workspace-cover {
+  background: #14243e;
+}
+:root[data-theme="dark"] .pill-ok,
+:root[data-theme="dark"] .workspace-network.is-testnet {
+  background: #113524;
+  color: #86efac;
+  border-color: #1f5d3e;
+}
+:root[data-theme="dark"] .pill-warn {
+  background: #3d2808;
+  color: #fcd34d;
+}
+:root[data-theme="dark"] .pill-err {
+  background: #42151b;
+  color: #fca5a5;
+}
+:root[data-theme="dark"] .timeline-dot {
+  background: #111c30;
+}
+:root[data-theme="dark"] .timeline-step.is-done { color: #86efac; }
+:root[data-theme="dark"] .timeline-step.is-done .timeline-dot { background: #113524; border-color: #22c55e; color: #86efac; }
+:root[data-theme="dark"] .timeline-step.is-warn { color: #fcd34d; }
+:root[data-theme="dark"] .timeline-step.is-warn .timeline-dot { background: #3d2808; border-color: #f59e0b; color: #fcd34d; }
+:root[data-theme="dark"] a { color: #93c5fd; }
+:root[data-theme="dark"] .action-link { color: #ffffff; }
+
 .workspace-overview {
   padding: clamp(1rem, 3vw, 2rem);
 }

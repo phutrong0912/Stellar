@@ -106,3 +106,5 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 
 - Mở rộng bước chuẩn bị tệp SQLite trước `db push` để xử lý lỗi schema engine khi chạy trên Linux. Tệp đã tồn tại được giữ nguyên ở bước chuẩn bị.
 - Kiểm thử hiện có tạo thành công cơ sở SQLite mới với đường dẫn chứa khoảng trắng và ký tự `&`. Xem [bằng chứng nghiệm thu](docs/IMPLEMENTATION_PLAN.md#kiểm-tra-cài-đặt-sqlite-lần-đầu).
+
+- P06 bổ sung làm mới Tổng quan, hồ sơ, hàng chờ duyệt và danh sách khoản vay khi quay lại tab. Frontend tự kiểm tra giao dịch đang chờ đối soát và hiển thị kết quả theo từng khoản.

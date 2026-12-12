@@ -24,8 +24,10 @@ import {
   ClockIcon,
   LockIcon,
   LogOutIcon,
+  MoonIcon,
   NavPageIcon,
   ShieldCheckIcon,
+  SunIcon,
 } from './Icons.js';
 import { fetchJson, message, RequestError } from './sampleApi.js';
 
@@ -51,6 +53,13 @@ const workspacePages = {
 const supportPage = { id: 'ky-thuat', label: 'Trạng thái kỹ thuật' };
 
 export function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('stellar_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [requestedPage, setRequestedPage] = useState(() => location.hash.slice(1));
   const [ready, setReady] = useState<ReadyResponse | null>(null);
   const [config, setConfig] = useState<StellarConfigResponse | null>(null);
@@ -68,6 +77,15 @@ export function App() {
   const updateBorrowerAssessment = useCallback((assessment: SampleAssessment | null) => {
     setBorrowerCase((record) => record ? { ...record, assessment } : record);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('stellar_theme', theme);
+    } catch {
+      // Ignore storage errors in restricted browsing modes.
+    }
+  }, [theme]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,9 +180,20 @@ export function App() {
     return (
       <main className="container entry-layout" id="main-content">
         <header className="header entry-hero">
-          <div className="brand">
-            <span className="brand-mark"><BrandMarkIcon /></span>
-            <span>Stellar</span>
+          <div className="entry-hero-top">
+            <div className="brand">
+              <span className="brand-mark"><BrandMarkIcon /></span>
+              <span>Stellar</span>
+            </div>
+            <button
+              type="button"
+              className="theme-toggle theme-toggle-hero"
+              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+              aria-label={theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+            >
+              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              <span>{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
+            </button>
           </div>
           <div className="entry-hero-copy">
             <h1>Vay ngang hàng<br className="entry-break" /> dựa trên dòng tiền</h1>
@@ -212,6 +241,15 @@ export function App() {
               <strong>{account.username}</strong>
               <span>{roleLabels[account.role]}</span>
             </div>
+            <button
+              className="secondary theme-toggle"
+              type="button"
+              onClick={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
+              aria-label={theme === 'dark' ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
+            >
+              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              <span>{theme === 'dark' ? 'Sáng' : 'Tối'}</span>
+            </button>
             <button className="secondary logout-button" type="button" disabled={signingOut} onClick={() => void signOut()}>
               <LogOutIcon />
               <span>Đăng xuất</span>
@@ -298,7 +336,7 @@ export function App() {
                   </span>
                   <div>
                     <h3>{waitingForReview ? 'Hồ sơ đang chờ duyệt' : needsSupplement ? 'Hồ sơ cần bổ sung' : 'Hoàn tất hồ sơ để đăng vay'}</h3>
-                    <p>{waitingForReview ? 'Khi người duyệt xác minh xong, tải lại hồ sơ để mở chức năng đăng vay.'
+                    <p>{waitingForReview ? 'Sau khi hồ sơ được xác minh, quay lại tab này để mở chức năng đăng vay.'
                       : needsSupplement ? 'Mở hồ sơ để xem yêu cầu và gửi chứng từ bổ sung.'
                         : 'Tạo hồ sơ, thêm chứng từ rồi gửi để người duyệt xác minh.'}</p>
                     <a className="action-link" href="#ho-so">Mở hồ sơ <ArrowRightIcon /></a>

@@ -90,7 +90,23 @@ export function SampleAssessmentCard({ record, apiBase }: { record: SampleCase |
                 ))}</tbody>
               </table>
             </div>
-            <ul>{result.components.map((item) => <li key={item.label}>{item.label} <strong>{item.points}/{item.maximum}</strong></li>)}</ul>
+            <ul className="score-breakdown-list">
+              {result.components.map((item) => {
+                const ratio = item.maximum > 0 ? Math.min(100, Math.round((item.points / item.maximum) * 100)) : 0;
+                const tone = ratio >= 80 ? 'high' : ratio >= 50 ? 'mid' : ratio > 0 ? 'low' : 'zero';
+                return (
+                  <li key={item.label} className="score-breakdown-item">
+                    <div className="score-breakdown-head">
+                      <span>{item.label}</span>
+                      <strong className="mono">{item.points}/{item.maximum}</strong>
+                    </div>
+                    <div className="score-bar-track" aria-hidden="true">
+                      <span className={`score-bar-fill tone-${tone}`} style={{ width: `${ratio}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </details>
           {result.grade === 'A' && !repayment?.overdueDays && <a className="action-link" href="#yeu-cau-vay">Tính hạn mức và tạo yêu cầu vay</a>}
         </>
