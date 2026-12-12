@@ -19,10 +19,10 @@ export function prismaProcessEnv(env, rootDir) {
   }
 }
 
-// Prisma's first-run schema engine can fail before it creates a new SQLite file
-// on restricted Windows hosts. Reserve the file without replacing an existing DB.
-export function prepareWindowsSqliteFile(args, databaseUrl, apiDir) {
-  if (process.platform !== 'win32' || args[0] !== 'db' || args[1] !== 'push') return;
+// Prisma's schema engine can fail before it creates a new SQLite file.
+// Reserve the file without replacing an existing database.
+export function prepareSqliteFile(args, databaseUrl, apiDir) {
+  if (args[0] !== 'db' || args[1] !== 'push') return;
   if (!databaseUrl?.startsWith('file:') || args.some((arg) => arg === '--url' || arg.startsWith('--url='))) return;
 
   const schemaArg = args.indexOf('--schema');

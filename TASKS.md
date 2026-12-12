@@ -86,6 +86,7 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Đã bổ sung `reconcileAll()` trong `apps/api/src/testnetLoanEscrow.ts` và worker đối soát chạy nền `apps/api/src/reconcileWorker.ts` (chu kỳ `RECONCILE_INTERVAL_MS`, mặc định 15.000 ms, chống chạy chồng chéo, tự phục hồi sau lỗi RPC và dừng an toàn khi tắt API).
 - Kiểm thử `apps/api/test/reconcileWorker.test.ts` xác nhận chống chồng chéo, phục hồi sau timeout RPC và dừng sạch; toàn bộ `npm run lint`, `npm test` (18/18 `packages/shared`, 9/9 `apps/api`), `npm run build` và `cargo test` (11/11) đều đạt.
 - Đã biên dịch lại `reputation.wasm` (5.869 bytes) và `escrow.wasm` (10.620 bytes) bằng `stellar 30.0.1`, triển khai SAC `TVND` (`CDGQYAF6TFKJMLKZXHTBT4AVCHYPRIGBC5RH26WZOHK36Q7XVRHJ6PZZ`), `reputation` (`CCY4V5YFJ7R2TYVFHXHK6ZFTZ2MUF3VAYZZNFIFCBBFFKVXWJCDAWK7V`) và `escrow` v3 (`CBLOX53BZQRDZJLW3TOMJS7PJYMB4JPMTRFG3UFJ2PONKW233AEFYJDK`) trên Stellar Testnet; `npm run smoke` xác nhận `asset=TVND`, `db=true`, `rpc=true` tại ledger `6195486`.
+- Đã chạy trọn ca E2E **Xưởng in Mộc** (`3.000.000 TVND / 3 tháng`, tổng trả `3.060.199 TVND`) trên deployment mới: `FUND` (`5,64s`, `0.5897648 XLM`, tx `f3e5e889…`), `DISBURSE` (`5,12s`, `0.0038010 XLM`, tx `4796f0dd…`), trả đủ 3 kỳ (`2,56s`, `2,83s`, `2,54s`; phí `0.0064–0.0090 XLM`, tx tất toán `8a8223989cc8f6022a0aab05fa0b6b3d70e04fe54f38276a97f41ebe1b192276`), chứng thực SBT chuyển từ phiên bản `1` lên `4`. Xem bảng đối chiếu đầy đủ tại [LUONG_HOAT_DONG_VA_KICH_BAN_DEMO.md](docs/LUONG_HOAT_DONG_VA_KICH_BAN_DEMO.md).
 
 ## Bằng chứng P01
 
@@ -100,3 +101,8 @@ Theo dõi tiến độ thực tế của dự án tại đây. Xem phụ thuộc
 - Thêm Tổng quan mặc định theo bốn vai trò, dùng trạng thái hồ sơ và khoản vay từ API hiện có. Hiển thị chế độ vốn ngay trên từng khoản.
 - Ví Testnet hiển thị số dư XLM và trustline TVND theo nhà phát hành. Hộp xem giao dịch hiển thị số tiền, địa chỉ nhận, phí XLM tối đa và hạn ký. Theo dõi đối soát và xem biên nhận trong khoản vay.
 - Xem bằng chứng kiểm tra frontend tại [lộ trình P06](docs/IMPLEMENTATION_PLAN.md#kiểm-tra-tổng-quan-và-xem-giao-dịch).
+
+## Cài đặt SQLite lần đầu
+
+- Mở rộng bước chuẩn bị tệp SQLite trước `db push` để xử lý lỗi schema engine khi chạy trên Linux. Tệp đã tồn tại được giữ nguyên ở bước chuẩn bị.
+- Kiểm thử hiện có tạo thành công cơ sở SQLite mới với đường dẫn chứa khoảng trắng và ký tự `&`. Xem [bằng chứng nghiệm thu](docs/IMPLEMENTATION_PLAN.md#kiểm-tra-cài-đặt-sqlite-lần-đầu).

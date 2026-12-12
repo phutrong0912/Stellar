@@ -138,11 +138,21 @@ export function App() {
     };
   }, []);
 
-  const pages = account ? [overviewPage, ...workspacePages[account.role], supportPage] : [];
+  const isTestnet = config?.settlementMode === 'TESTNET';
+  const roleNavPages = account
+    ? [overviewPage, ...workspacePages[account.role].map((page) =>
+        account.role === 'LENDER' && page.id === 'yeu-cau-vay' && isTestnet
+          ? { ...page, label: 'Cấp vốn Testnet' }
+          : page
+      )]
+    : [];
+  const pages = account ? [...roleNavPages, supportPage] : [];
   const defaultPage = pages[0]?.id;
   const activePage = pages.some(({ id }) => id === requestedPage) ? requestedPage : defaultPage;
 
-  const loanTitle = account?.role === 'LENDER' ? 'Cấp vốn' : 'Khoản vay và trả nợ';
+  const loanTitle = account?.role === 'LENDER'
+    ? (isTestnet ? 'Cấp vốn Testnet' : 'Cấp vốn mẫu')
+    : 'Khoản vay và trả nợ';
   const canViewLoans = Boolean(account?.role === 'LENDER' || (account?.walletAddress && borrowerCase?.status === 'VERIFIED'));
   const loadingBorrowerCase = Boolean(account?.role === 'BORROWER' && account.walletAddress && !borrowerCaseLoaded);
   const waitingForReview = borrowerCase?.status === 'SUBMITTED';
@@ -212,7 +222,7 @@ export function App() {
       <div className="workspace-layout">
         {account && (
           <nav className="workspace-nav" aria-label="Khu vực làm việc">
-            {[overviewPage, ...workspacePages[account.role]].map(({ id, label }) => (
+            {roleNavPages.map(({ id, label }) => (
               <a key={id} href={'#' + id} aria-current={activePage === id ? 'page' : undefined}>
                 <NavPageIcon id={id} />
                 <span>{label}</span>

@@ -1,66 +1,92 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getNetworkDetails, isConnected, requestAccess, signMessage } from '@stellar/freighter-api';
 import { STELLAR_TESTNET_PASSPHRASE, type StellarConfigResponse } from '@stellar-p2p/shared';
 import { fetchJson } from './sampleApi.js';
 
-type HorizonBalance = {
+interface HorizonBalance {
   asset_type: string;
   asset_code?: string;
-  asset_issuer?: string;
   balance: string;
-  is_authorized?: boolean;
-};
+}
 
-export function WalletPanel({ apiBase, address, config, active, onLinked }: {
+interface WalletBalances {
+  xlm: string;
+  asset: string | null;
+}
+
+const numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+
+function formatBalance(raw: string): string {
+  const value = Number.parseFloat(raw);
+  return Number.isFinite(value) ? numberFormat.format(value) : raw;
+}
+
+export function WalletPanel({ apiBase, address, config, active = true, onLinked }: {
   apiBase: string;
   address: string | null;
-  config: StellarConfigResponse | null;
-  active: boolean;
+  config?: StellarConfigResponse | null;
+  active?: boolean;
   onLinked: (address: string) => void;
 }) {
+  const horizonUrl = config?.horizonUrl;
+  const assetCode = config?.assetCode ?? 'TVND';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showInstall, setShowInstall] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [balances, setBalances] = useState<WalletBalances | null>(null);
+  const [loadingBalances, setLoadingBalances] = useState(false);
+  const [balanceError, setBalanceError] = useState('');
 
-  const [refresh, setRefresh] = useState(0);
-  const [ledger, setLedger] = useState<{ address: string; balances: HorizonBalance[] }>();
-  const [ledgerError, setLedgerError] = useState('');
-  const [network, setNetwork] = useState('');
-  const horizonUrl = config?.horizonUrl;
-  const issuer = config?.assetIssuer;
+  const loadBalances = useCallback(async (signal?: AbortSignal) => {
+    if (!address) return;
+    const base = (horizonUrl || 'https://horizon-testnet.stellar.org').replace(/\/$/, '');
+    setLoadingBalances(true);
+    setBalanceError('');
+    try {
+      const response = await fetch(`${base}/accounts/${address}`, { signal });
+      if (!response.ok) {
+        throw new Error(response.status === 404 ? 'Ví chưa được nạp XLM trên Testnet.' : 'Chưa tải được số dư từ Horizon Testnet.');
+      }
+      const data = (await response.json()) as { balances?: HorizonBalance[] };
+      const list = data.balances ?? [];
+      const native = list.find((item) => item.asset_type === 'native');
+      const token = list.find((item) => item.asset_code === assetCode);
+      setBalances({
+        xlm: native ? formatBalance(native.balance) : '0',
+        asset: token ? formatBalance(token.balance) : null,
+      });
+    } catch (err) {
+      if (!signal?.aborted) {
+        setBalanceError(err instanceof Error ? err.message : 'Chưa tải được số dư từ Horizon Testnet.');
+      }
+    } finally {
+      if (!signal?.aborted) setLoadingBalances(false);
+    }
+  }, [address, horizonUrl, assetCode]);
 
   useEffect(() => {
-    if (!active || !address || !horizonUrl || !issuer) return;
+    if (!address) {
+      setBalances(null);
+      setBalanceError('');
+      return;
+    }
+    if (!active) return;
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]);
-    setLedger(undefined);
-    setLedgerError('');
-    setNetwork('');
-    void getNetworkDetails().then((details) => {
-      if (controller.signal.aborted) return;
-      setNetwork(details.error || !details.networkPassphrase ? 'Mở Freighter để kiểm tra mạng'
-        : details.networkPassphrase === STELLAR_TESTNET_PASSPHRASE ? 'Stellar Testnet' : 'Chuyển Freighter sang Stellar Testnet');
-    }).catch(() => {
-      if (!controller.signal.aborted) setNetwork('Mở Freighter để kiểm tra mạng');
-    });
-    void fetch(horizonUrl.replace(/\/$/, '') + '/accounts/' + encodeURIComponent(address), { signal })
-      .then(async (response) => {
-        if (response.status === 404) return { balances: [] };
-        if (!response.ok) throw new Error('Horizon unavailable');
-        return await response.json() as { balances: HorizonBalance[] };
-      })
-      .then(({ balances }) => {
-        if (!controller.signal.aborted) setLedger({ address, balances });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setLedgerError('Chưa đọc được số dư Testnet. Hãy kiểm tra lại.');
-      });
+    void loadBalances(controller.signal);
     return () => controller.abort();
-  }, [active, address, horizonUrl, issuer, refresh]);
+  }, [address, active, loadBalances]);
 
-  const balances = ledger?.address === address ? ledger?.balances : undefined;
-  const native = balances?.find(({ asset_type }) => asset_type === 'native');
-  const trustline = balances?.find((balance) => balance.asset_code === 'TVND' && balance.asset_issuer === issuer);
+  async function copyAddress() {
+    if (!address) return;
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   async function connect() {
     setBusy(true);
@@ -102,31 +128,42 @@ export function WalletPanel({ apiBase, address, config, active, onLinked }: {
         <span className={'pill ' + (address ? 'pill-ok' : 'pill-neutral')}>{address ? 'Đã xác minh ví' : 'Testnet'}</span>
       </div>
       {address ? (
-        <>
-          <details>
-            <summary>Ví {address.slice(0, 6)}…{address.slice(-6)}</summary>
-            <p className="wallet-address mono">{address}</p>
-          </details>
-          {config?.settlementMode === 'TESTNET' && issuer && (
-            <div className="quote-preview">
-              <h3>Chuẩn bị giao dịch TVND</h3>
-              <dl>
-                <dt>Mạng trong ví</dt><dd>{network || 'Đang kiểm tra…'}</dd>
-                <dt>XLM thử nghiệm</dt><dd>{native ? native.balance + ' XLM' : balances ? 'Chưa có XLM' : '—'}</dd>
-                <dt>Trustline TVND</dt><dd>{!balances ? '—' : address === issuer ? 'Ví nhà phát hành'
-                  : !trustline ? 'Chưa có trustline đúng nhà phát hành'
-                  : trustline.is_authorized === false ? 'Đang bị hạn chế' : 'Đã có'}</dd>
-              </dl>
-              {balances && (!native || Number(native.balance) === 0) &&
-                <p>Dùng Friendbot để cấp XLM thử cho địa chỉ ví đã liên kết.</p>}
-              {balances && address !== issuer && !trustline &&
-                <p>Trong ví Testnet, thêm tài sản TVND của nhà phát hành <span className="wallet-address mono">{issuer}</span>.</p>}
-              {ledgerError && <p role="alert">{ledgerError}</p>}
-              {!balances && !ledgerError && <p role="status">Đang kiểm tra số dư trên Testnet…</p>}
-              <button type="button" className="secondary" onClick={() => setRefresh((current) => current + 1)}>Kiểm tra lại ví</button>
+        <div className="wallet-linked-box">
+          <div className="wallet-balance-grid">
+            <div className="service-status">
+              <span>Số dư {assetCode} (Testnet)</span>
+              <strong className="wallet-balance-value">
+                {loadingBalances && !balances ? 'Đang tải…'
+                  : balances?.asset !== null && balances?.asset !== undefined ? `${balances.asset} ${assetCode}`
+                    : `Chưa bật trustline ${assetCode}`}
+              </strong>
             </div>
-          )}
-        </>
+            <div className="service-status">
+              <span>Số dư XLM (phí mạng)</span>
+              <strong className="wallet-balance-value">
+                {loadingBalances && !balances ? 'Đang tải…' : `${balances?.xlm ?? '—'} XLM`}
+              </strong>
+            </div>
+          </div>
+          {balanceError && <p className="pill pill-warn" role="status">{balanceError}</p>}
+          <p className="wallet-address mono">{address}</p>
+          <div className="wallet-actions">
+            <button type="button" className="secondary" onClick={() => void copyAddress()}>
+              {copied ? 'Đã sao chép địa chỉ' : 'Sao chép địa chỉ'}
+            </button>
+            <button type="button" className="secondary" disabled={loadingBalances} onClick={() => void loadBalances()}>
+              {loadingBalances ? 'Đang cập nhật…' : 'Tải lại số dư'}
+            </button>
+            <a
+              className="document-action"
+              href={`https://stellar.expert/explorer/testnet/account/${address}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Xem trên Stellar Expert
+            </a>
+          </div>
+        </div>
       ) : (
         <>
           <p>Mở Freighter (Varial), chọn mạng Testnet và ký một thông điệp để xác minh địa chỉ. Bước này chỉ xác minh ví.</p>
