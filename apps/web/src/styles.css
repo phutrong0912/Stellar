@@ -1102,6 +1102,22 @@ summary {
   .timeline-label { font-size: 0.68rem; }
 }
 
+/* Enhanced WorkspaceOverview KPI accents */
+.overview-subtitle {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.overview-tile[data-tone="ok"] { border-top: 3px solid #16a34a; }
+.overview-tile[data-tone="info"] { border-top: 3px solid var(--primary); }
+.overview-tile[data-tone="warn"] { border-top: 3px solid #d97706; }
+
 .workspace-overview {
   padding: clamp(1rem, 3vw, 2rem);
 }

@@ -21,7 +21,7 @@ const loanLabels: Record<string, string> = {
   DISBURSED: 'Đang trả nợ', REFUND_PENDING: 'Chờ hoàn vốn',
 };
 
-type Card = { title: string; value: string; detail?: string; page?: string };
+type Card = { title: string; value: string; detail?: string; page?: string; tone?: 'ok' | 'info' | 'warn' };
 
 function nextPayment(loans: SampleLoanRequest[]) {
   return loans.filter((loan) => loan.status === 'DISBURSED').flatMap((loan) =>
@@ -88,6 +88,8 @@ export function WorkspaceOverview({ apiBase, account, borrowerCase, borrowerCase
 
   const loans = borrower ? overview?.mine ?? [] : overview?.lending ?? [];
   const active = loans.filter((loan) => openStatuses.includes(loan.status));
+  const settled = loans.filter((loan) => loan.status === 'SETTLED');
+  const settledPrincipal = settled.reduce((sum, loan) => sum + loan.principal, 0);
   const reservations = (overview?.marketplace ?? []).filter((loan) => loan.isReservedByMe);
   const held = [...reservations].sort((a, b) => (a.reservationDeadline ?? '').localeCompare(b.reservationDeadline ?? ''))[0];
   const payment = nextPayment(active);
@@ -103,19 +105,32 @@ export function WorkspaceOverview({ apiBase, account, borrowerCase, borrowerCase
       : held ? 'Mở lượt giữ chỗ' : 'Xem yêu cầu cấp vốn' };
 
   const customerCards: Card[] = [
-    { title: 'Ví Testnet', value: walletAddress ? 'Đã liên kết' : 'Chưa liên kết', page: 'vi' },
+    { title: 'Ví Testnet', value: walletAddress ? 'Đã liên kết' : 'Chưa liên kết', page: 'vi', tone: walletAddress ? 'ok' : 'warn' },
     ...(borrower ? [
-      { title: 'Hồ sơ', value: borrowerCase ? caseLabels[borrowerCase.status] : walletAddress && !borrowerCaseLoaded ? 'Đang tải' : 'Chưa có hồ sơ', page: 'ho-so' },
+      { title: 'Hồ sơ', value: borrowerCase ? caseLabels[borrowerCase.status] : walletAddress && !borrowerCaseLoaded ? 'Đang tải' : 'Chưa có hồ sơ', page: 'ho-so',
+        tone: borrowerCase?.status === 'VERIFIED' ? 'ok' as const : borrowerCase?.status === 'NEEDS_INFO' ? 'warn' as const : 'info' as const },
       { title: 'Tín nhiệm', value: assessment ? assessment.score + '/100 · Hạng ' + assessment.grade : 'Chưa có kết quả', page: 'ket-qua',
+        tone: assessment ? 'ok' as const : 'info' as const,
         detail: limit == null ? undefined : 'Hạn mức tham chiếu 3 tháng ' + money.format(limit) + ' tVND' },
       { title: 'Khoản đang mở', value: overview ? active[0] ? loanLabels[active[0].status] ?? active[0].status : 'Chưa có' : '—',
+        tone: active[0] ? 'info' as const : undefined,
         detail: active[0] ? money.format(active[0].principal) + ' ' + (active[0].settlementMode === 'TESTNET' ? 'TVND' : 'tVND') : undefined,
+        page: 'yeu-cau-vay' },
+      { title: 'Đã tất toán', value: overview ? String(settled.length) + ' khoản' : '—',
+        tone: settled.length > 0 ? 'ok' as const : undefined,
+        detail: settledPrincipal > 0 ? 'Tổng gốc ' + money.format(settledPrincipal) + ' TVND' : undefined,
         page: 'yeu-cau-vay' },
     ] : [
       { title: 'Lượt giữ chỗ', value: overview ? String(reservations.length) : '—',
+        tone: reservations.length > 0 ? 'warn' as const : undefined,
         detail: held?.reservationDeadline ? 'Hạn gần nhất ' + date.format(new Date(held.reservationDeadline)) : undefined, page: 'yeu-cau-vay' },
-      { title: 'Chờ giải ngân', value: overview ? String(active.filter((loan) => loan.status === 'FUNDED').length) : '—', page: 'yeu-cau-vay' },
-      { title: 'Chờ hoàn vốn', value: overview ? String(active.filter((loan) => loan.status === 'REFUND_PENDING').length) : '—', page: 'yeu-cau-vay' },
+      { title: 'Chờ giải ngân', value: overview ? String(active.filter((loan) => loan.status === 'FUNDED').length) : '—', page: 'yeu-cau-vay', tone: 'info' as const },
+      { title: 'Đã tất toán', value: overview ? String(settled.length) + ' khoản' : '—',
+        tone: settled.length > 0 ? 'ok' as const : undefined,
+        detail: settledPrincipal > 0 ? 'Tổng vốn ' + money.format(settledPrincipal) + ' TVND' : undefined,
+        page: 'yeu-cau-vay' },
+      { title: 'Chờ hoàn vốn', value: overview ? String(active.filter((loan) => loan.status === 'REFUND_PENDING').length) : '—', page: 'yeu-cau-vay',
+        tone: active.some((loan) => loan.status === 'REFUND_PENDING') ? 'warn' as const : undefined },
     ]),
     { title: borrower ? 'Kỳ trả tiếp theo' : 'Kỳ nhận tiền tiếp theo', page: 'yeu-cau-vay',
       value: payment?.dueDate ? day.format(new Date(payment.dueDate)) : overview ? 'Chưa có kỳ' : '—',
@@ -125,18 +140,23 @@ export function WorkspaceOverview({ apiBase, account, borrowerCase, borrowerCase
   return (
     <section className="card workspace-overview" aria-labelledby="overview-title">
       <div className="section-heading">
-        <h2 id="overview-title">Tổng quan</h2>
-        {customer && <a className="action-link" href={'#' + primary.page}>{primary.label}</a>}
-        {(!customer || canLoadLoans) && <button className="secondary" type="button" onClick={() => {
-          setError('');
-          setRefresh((current) => current + 1);
-        }}>Cập nhật</button>}
+        <div>
+          <h2 id="overview-title">Tổng quan</h2>
+          <p className="overview-subtitle">Theo dõi nhanh trạng thái ví, hồ sơ và dòng tiền khoản vay.</p>
+        </div>
+        <div className="overview-actions">
+          {customer && <a className="action-link" href={'#' + primary.page}>{primary.label}</a>}
+          {(!customer || canLoadLoans) && <button className="secondary" type="button" onClick={() => {
+            setError('');
+            setRefresh((current) => current + 1);
+          }}>Cập nhật</button>}
+        </div>
       </div>
       {error && <p role="alert" className="pill pill-err">{error}</p>}
       {!error && (canLoadLoans && !overview || !customer && !cards) && <p role="status">Đang tải tổng quan…</p>}
       <div className="overview-grid">
-        {(customer ? customerCards : cards ?? []).map(({ title, value, detail, page }) => (
-          <article className="overview-tile" key={title}>
+        {(customer ? customerCards : cards ?? []).map(({ title, value, detail, page, tone }) => (
+          <article className="overview-tile" data-tone={tone} key={title}>
             <h3>{title}</h3>
             <strong>{value}</strong>
             {detail && <p>{detail}</p>}
