@@ -205,6 +205,7 @@ function RepaymentHistory({ loans, confirmedLoanId, confirmation }: {
             <time dateTime={settledAt}>{historyDate.format(new Date(settledAt))}</time>
           </summary>
           {confirmedLoanId === item.id && confirmation && <p role="status">{confirmation}</p>}
+          <LoanTimeline status="SETTLED" />
           {item.riskStatus === 'DEFAULTED' && <p>Khoản này đã từng được xác nhận vỡ nợ.</p>}
           <RepaymentSchedule item={item} busy={false} />
         </details>
