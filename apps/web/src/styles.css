@@ -1373,6 +1373,31 @@ summary {
   font-size: 0.84rem;
   white-space: nowrap;
 }
+.contract-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+}
+.copy-chip {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--primary-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .copy-chip {
+  background: #162238;
+  color: #dbeafe;
+  border-color: var(--line-strong);
+}
 
 .workspace-overview {
   padding: clamp(1rem, 3vw, 2rem);
