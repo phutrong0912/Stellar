@@ -187,6 +187,17 @@ export function App() {
   const waitingForReview = borrowerCase?.status === 'SUBMITTED';
   const needsSupplement = borrowerCase?.status === 'NEEDS_INFO';
 
+  const displayName = (() => {
+    if (!account) return '';
+    try {
+      const saved = localStorage.getItem(`stellar_profile_${account.username}`);
+      const parsed = saved ? (JSON.parse(saved) as { fullName?: string }) : null;
+      return parsed?.fullName?.trim() || account.username;
+    } catch {
+      return account.username;
+    }
+  })();
+
   if (!account) {
     return (
       <main className="container entry-layout" id="main-content">
@@ -249,8 +260,8 @@ export function App() {
           </div>
           <div>
             <div className="workspace-account">
-              <strong>{account.username}</strong>
-              <span>{roleLabels[account.role]}</span>
+              <strong>{displayName}</strong>
+              <span>{displayName !== account.username ? `@${account.username} · ` : ''}{roleLabels[account.role]}</span>
             </div>
             <button
               className="secondary theme-toggle"

@@ -80,13 +80,19 @@ export function SampleDefaultReviews({ apiBase, role }: { apiBase: string; role:
 
   return (
     <section className="card sample-intake" aria-labelledby="default-review-title">
-      <WorkspaceCover id="default-review-title" title="Xem xét nợ xấu" image="credit" />
+      <WorkspaceCover id="default-review-title" title="Xem xét nợ xấu" image="credit">
+        Quy trình 2 lớp: Người duyệt thẩm định dư nợ quá hạn ≥ 91 ngày → Quản lý rủi ro xác nhận vỡ nợ.
+      </WorkspaceCover>
       <div className="sample-case">
-        <p>Khoản vay có kỳ chưa trả từ ngày quá hạn thứ 91 được đưa vào hàng chờ thẩm định.</p>
-        <button type="button" disabled={busy} onClick={() => void refresh()}>Tải lại hàng chờ</button>
+        <div className="loan-toolbar">
+          <span className="pill pill-neutral">Ngưỡng xét nợ xấu: từ ngày quá hạn thứ 91 (giờ VN)</span>
+          <button type="button" className="secondary" disabled={busy} onClick={() => void refresh()}>Tải lại hàng chờ</button>
+        </div>
         {error && <p role="alert" className="pill pill-err">{error}</p>}
         {!queue && !error && <p role="status">Đang tải hàng chờ…</p>}
-        {queue?.length === 0 && <p>Chưa có khoản nào cần xem xét.</p>}
+        {queue?.length === 0 && (
+          <div className="note"><p>Chưa có khoản nào cần xem xét. Các khoản đang trả đúng hạn hoặc quá hạn dưới 91 ngày không nằm trong hàng chờ này.</p></div>
+        )}
         {queue?.map((item) => (
           <details className="note" key={item.requestId}>
             <summary>
