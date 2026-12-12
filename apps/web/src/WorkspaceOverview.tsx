@@ -1,3 +1,4 @@
+import { watchVisibleRefresh } from './visibleRefresh.js';
 import { useEffect, useState } from 'react';
 import type {
   Account, SampleCase, SampleCaseSummary, SampleDefaultReview, SampleLoanOverview,
@@ -70,18 +71,20 @@ export function WorkspaceOverview({ apiBase, account, borrowerCase, borrowerCase
   const customer = borrower || role === 'LENDER';
   const canLoadLoans = role === 'LENDER' || (borrower && !!walletAddress && borrowerCase?.status === 'VERIFIED');
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const reportError = (err: unknown) => {
-      if (!controller.signal.aborted) setError(message(err));
-    };
-    if (canLoadLoans) {
-      request<SampleLoanOverview>(apiBase, '/loan-requests', undefined, controller.signal).then(setOverview).catch(reportError);
-    } else if (!customer) {
-      loadStaffCards(apiBase, role, controller.signal).then(setCards).catch(reportError);
+  useEffect(() => watchVisibleRefresh(async (signal) => {
+    try {
+      if (canLoadLoans) {
+        const next = await request<SampleLoanOverview>(apiBase, '/loan-requests', undefined, signal);
+        if (!signal.aborted) setOverview(next);
+      } else if (!customer) {
+        const next = await loadStaffCards(apiBase, role, signal);
+        if (!signal.aborted) setCards(next);
+      }
+      if (!signal.aborted) setError('');
+    } catch (err) {
+      if (!signal.aborted) setError(message(err));
     }
-    return () => controller.abort();
-  }, [apiBase, canLoadLoans, customer, refresh, role]);
+  }), [apiBase, canLoadLoans, customer, refresh, role]);
 
   const loans = borrower ? overview?.mine ?? [] : overview?.lending ?? [];
   const active = loans.filter((loan) => openStatuses.includes(loan.status));

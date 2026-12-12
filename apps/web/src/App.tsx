@@ -298,7 +298,7 @@ export function App() {
                   </span>
                   <div>
                     <h3>{waitingForReview ? 'Hồ sơ đang chờ duyệt' : needsSupplement ? 'Hồ sơ cần bổ sung' : 'Hoàn tất hồ sơ để đăng vay'}</h3>
-                    <p>{waitingForReview ? 'Khi người duyệt xác minh xong, tải lại hồ sơ để mở chức năng đăng vay.'
+                    <p>{waitingForReview ? 'Sau khi hồ sơ được xác minh, quay lại tab này để mở chức năng đăng vay.'
                       : needsSupplement ? 'Mở hồ sơ để xem yêu cầu và gửi chứng từ bổ sung.'
                         : 'Tạo hồ sơ, thêm chứng từ rồi gửi để người duyệt xác minh.'}</p>
                     <a className="action-link" href="#ho-so">Mở hồ sơ <ArrowRightIcon /></a>
