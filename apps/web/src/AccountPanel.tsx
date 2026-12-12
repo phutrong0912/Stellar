@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Account, AccountRole, PublicAccountRole } from '@stellar-p2p/shared';
+import { EyeIcon, EyeOffIcon } from './Icons.js';
 import { fetchJson, message } from './sampleApi.js';
 
 export const roleLabels: Record<AccountRole, string> = {
@@ -66,18 +67,25 @@ export function AccountPanel({ apiBase, onSignedIn }: { apiBase: string; onSigne
           {mode === 'register' && <small>Dùng 3–32 ký tự, gồm chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới.</small>}
         </label>
         <label>Mật khẩu
-          <div className="password-field">
-            <input type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)}
-              autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required
-              minLength={mode === 'register' ? 10 : 1} maxLength={128} />
+          <div className="password-input-wrap">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              required
+              minLength={mode === 'register' ? 10 : 1}
+              maxLength={128}
+            />
             <button
               type="button"
-              className="secondary password-toggle"
+              className="password-eye-btn"
               onClick={() => setShowPassword((current) => !current)}
               aria-pressed={showPassword}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              {showPassword ? 'Ẩn' : 'Hiện'}
+              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
             </button>
           </div>
           {mode === 'register' && (

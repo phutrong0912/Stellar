@@ -1360,18 +1360,36 @@ summary {
   .journey-stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Password visibility toggle & contract copy controls */
-.password-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
+/* Password visibility toggle (seamless inside input) & registration layout */
+.password-input-wrap {
+  position: relative;
+  display: flex;
   align-items: center;
 }
-.sample-intake .password-toggle {
-  min-height: 42px;
-  padding: 6px 12px;
-  font-size: 0.84rem;
-  white-space: nowrap;
+.sample-intake .password-input-wrap input {
+  padding-right: 46px;
+}
+.sample-intake .password-eye-btn {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+.sample-intake .password-eye-btn:hover:not(:disabled) {
+  background: var(--primary-tint);
+  color: var(--primary);
+  box-shadow: none;
 }
 .contract-row {
   display: flex;
